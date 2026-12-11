@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "http": {
+      "launchBrowser": true,
+      "launchUrl": "scalar/v1",
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5080",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}
