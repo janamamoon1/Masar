@@ -1,11 +1,20 @@
+using System.Text.Json.Serialization;
+using Masar.Application;
 using Masar.Infrastructure;
 using Masar.Api;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+builder.Services.AddDataProtection();
+builder.Services.AddSingleton<ITicketTokens, TicketTokens>();
+builder.Services.AddMasarIdentity();
+builder.Services.AddControllers().AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+    options.JsonSerializerOptions.RespectRequiredConstructorParameters = true;
+});
+builder.Services.AddApiDocumentation();
 
 var checkDatabase = args is ["--check-database"];
 if (checkDatabase)
@@ -26,6 +35,9 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
+app.Use(ApiConfiguration.HandleRuleErrors);
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 app.Run();
 

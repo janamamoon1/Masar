@@ -1,6 +1,10 @@
 # MASAR backend
 
-MASAR runs as a modular monolith with one controller-based ASP.NET Core API. The foundation has a single liveness endpoint. It can start without a database or credentials.
+MASAR MVP v2 sells scheduled university bus tickets through one controller-based ASP.NET Core API. The legacy taxi matching description in the root README predates this model. See the [Backend 2 integration guide](TICKETING.md) and [glossary](GLOSSARY.md). Public liveness and Development documentation can start without a database or credentials.
+
+The [ticketing guide](TICKETING.md) covers the confirmed 30-minute student cancellation policy, online single-use QR verification without time limits, the staff scan response and the required follow-up migration. Existing installations should populate student, route and bus names after migration.
+
+The [Arabic Backend 2 study guide](BACKEND2-GUIDE-AR.md) walks through the source files, Scalar scenarios, and integration with Backend 1.
 
 ## Prerequisites
 
@@ -29,7 +33,7 @@ From `backend`, configure the API project's Development User Secrets. Use the pl
 
 For deployments, supply `ConnectionStrings__DefaultConnection` through the environment or a managed secret store.
 
-Infrastructure uses EF Core and EF Core Relational 10.0.12 with the Npgsql EF Core provider 10.0.2. The API startup project references the private EF Core Design 10.0.12 package for tooling. All versions are managed centrally.
+Infrastructure uses EF Core, ASP.NET Core Identity and the Npgsql EF Core provider. The startup project references EF Core Design privately. All package versions are managed in Directory.Packages.props. Database creation and schema migration require additional privileges as described in the integration guide.
 
 Run this opt-in connection check from `backend`. It uses the Development launch profile and the same scoped context as the API, opens a connection, and exits. Exit code 0 indicates success. Exit code 1 indicates missing configuration or a connection failure. The check runs no schema commands. The public `/health` endpoint is independent of this check.
 
@@ -62,7 +66,7 @@ dotnet test Masar.sln --no-build
 dotnet run --project src/Masar.Api --launch-profile http
 ```
 
-The integration smoke test starts the API in memory and checks the health response. The unit suite will gain tests with the first domain or application behavior.
+The default run covers ticket policies, host configuration, anonymous access and documentation. Set `MASAR_TEST_CONNECTION` to a dedicated PostgreSQL test connection before running the same commands for migration, concurrency and authenticated HTTP coverage. PostgreSQL tests are reported as skipped when unset.
 
 ## Local endpoints
 

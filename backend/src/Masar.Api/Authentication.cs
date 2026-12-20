@@ -1,0 +1,104 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using Masar.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Masar.Api;
+
+public sealed record AccessToken(string Token, DateTimeOffset ExpiresAt)
+{
+    public override string ToString() => nameof(AccessToken);
+}
+
+public sealed class AccessTokens(IConfiguration config)
+{
+    private const string Issuer = "Masar.Api";
+    private const string Audience = "Masar.Client";
+    private readonly SymmetricSecurityKey? key = ReadKey(config["Jwt:SigningKey"]);
+
+    private static SymmetricSecurityKey? ReadKey(string? secret)
+    {
+        if (string.IsNullOrWhiteSpace(secret))
+            return null;
+        var bytes = Convert.FromBase64String(secret);
+        if (bytes.Length < 32)
+            throw new InvalidOperationException("Jwt:SigningKey requires at least 32 random bytes.");
+        return new SymmetricSecurityKey(bytes);
+    }
+
+    public bool Enabled => key != null;
+
+    internal TokenValidationParameters Validation => new()
+    {
+        ValidIssuer = Issuer, ValidAudience = Audience, IssuerSigningKey = key,
+        ValidateIssuer = true, ValidateAudience = true, ValidateIssuerSigningKey = true,
+        ValidateLifetime = true, RequireExpirationTime = true, RequireSignedTokens = true,
+        ClockSkew = TimeSpan.Zero, ValidAlgorithms = [SecurityAlgorithms.HmacSha256]
+    };
+
+    internal static string Stamp(IdentityUser<Guid> user) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(user.SecurityStamp!)));
+
+    public AccessToken Issue(IdentityUser<Guid> user)
+    {
+        var expiry = DateTimeOffset.UtcNow.AddMinutes(30);
+        var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = Issuer, Audience = Audience, Expires = expiry.UtcDateTime,
+            SigningCredentials = new SigningCredentials(key!, SecurityAlgorithms.HmacSha256),
+            Claims = new Dictionary<string, object> { ["sub"] = user.Id.ToString(), ["stamp"] = Stamp(user) }
+        });
+        return new AccessToken(token, expiry);
+    }
+}
+
+internal static class Authentication
+{
+    internal static void AddMasarIdentity(this IServiceCollection services)
+    {
+        services.AddIdentityCore<IdentityUser<Guid>>()
+            .AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddSignInManager();
+        services.AddSingleton<AccessTokens>();
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<AccessTokens>((options, tokens) =>
+            {
+                options.MapInboundClaims = false;
+                options.IncludeErrorDetails = false;
+                options.TokenValidationParameters = tokens.Validation;
+                options.Events.OnTokenValidated = ValidateUser;
+            });
+        services.AddAuthorization();
+    }
+
+    private static async Task ValidateUser(TokenValidatedContext context)
+    {
+        var subject = context.Principal?.FindFirstValue("sub");
+        if (!Guid.TryParse(subject, out var id))
+        {
+            context.Fail("Invalid subject");
+            return;
+        }
+        var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<IdentityUser<Guid>>>();
+        var user = await users.FindByIdAsync(id.ToString());
+        if (user?.SecurityStamp == null || await users.IsLockedOutAsync(user) ||
+            context.Principal!.FindFirstValue("stamp") != AccessTokens.Stamp(user))
+        {
+            context.Fail("Invalid account");
+            return;
+        }
+
+        // Rebuild authorization from current Identity roles so removals take effect immediately.
+        var identity = new ClaimsIdentity(JwtBearerDefaults.AuthenticationScheme);
+        identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, id.ToString()));
+        foreach (var role in await users.GetRolesAsync(user))
+            identity.AddClaim(new Claim(ClaimTypes.Role, role));
+        context.Principal = new ClaimsPrincipal(identity);
+    }
+}

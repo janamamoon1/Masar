@@ -23,7 +23,8 @@ public sealed class DatabaseConfigurationTests
         Assert.NotSame(context, second.ServiceProvider.GetRequiredService<AppDbContext>());
         Assert.True(context.Database.IsNpgsql());
         Assert.True(connection == context.Database.GetConnectionString());
-        Assert.Empty(context.Model.GetEntityTypes());
+        Assert.NotNull(context.Model.FindEntityType(typeof(Masar.Domain.Trip)));
+        Assert.NotNull(context.Model.FindEntityType(typeof(Masar.Domain.Ticket)));
     }
 
     [Fact]

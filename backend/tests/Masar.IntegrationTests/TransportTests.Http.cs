@@ -1,0 +1,124 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Masar.Api;
+using Masar.Application;
+using Masar.Domain;
+using Masar.Infrastructure;
+using Masar.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Masar.IntegrationTests;
+
+public sealed partial class TransportTests
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private async Task<HttpClient> Login(Guid user)
+    {
+        var client = factory.CreateClient();
+        client.BaseAddress = new Uri("https://localhost/api/v1/");
+        using var response = await client.PostAsJsonAsync("auth/login", new { userName = user.ToString(), password });
+        response.EnsureSuccessStatusCode();
+        var access = await response.Content.ReadFromJsonAsync<AccessToken>();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access!.Token);
+        return client;
+    }
+
+    [PostgresFact]
+    public async Task LoginOwnershipWalletAndAssignedStaffAreEnforced()
+    {
+        using var student = await Login(alice);
+        using var other = await Login(bob);
+        using var admin = await Login(owner);
+        Assert.Equal(HttpStatusCode.Forbidden, (await student.GetAsync("admin/buses")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("wallet")).StatusCode);
+        Assert.Equal(0m, (await student.GetFromJsonAsync<WalletView>("wallet"))!.Balance);
+        var purchase = await student.PostAsJsonAsync("tickets/purchase", Request(first, "key"), Json);
+        purchase.EnsureSuccessStatusCode();
+        var ticket = (await purchase.Content.ReadFromJsonAsync<TicketView>(Json))!;
+        Assert.Equal(43, ticket.QrToken!.Length);
+        var qr = await student.GetAsync($"tickets/{ticket.Id}/qr");
+        Assert.Equal("image/png", qr.Content.Headers.ContentType?.MediaType);
+        Assert.True(qr.Headers.CacheControl?.NoStore);
+        Assert.True((await qr.Content.ReadAsByteArrayAsync()).AsSpan().StartsWith(new byte[] { 137, 80, 78, 71 }));
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"tickets/{ticket.Id}/qr")).StatusCode);
+        Assert.True(purchase.Headers.CacheControl?.NoStore);
+        Assert.Equal(7.50m, ticket.Fare);
+        Assert.Null(Assert.Single((await student.GetFromJsonAsync<List<TicketView>>("tickets", Json))!).QrToken);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"tickets/{ticket.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync($"tickets/{ticket.Id}/cancel", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"payments/{ticket.PaymentId}")).StatusCode);
+        Assert.Empty((await other.GetFromJsonAsync<List<PaymentView>>("payments", Json))!);
+        var payment = await student.GetFromJsonAsync<PaymentView>($"payments/{ticket.PaymentId}", Json);
+        Assert.Equal(ticket.Id, payment!.TicketId);
+        var path = $"staff/trips/{first}";
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync($"{path}/manifest")).StatusCode);
+        var scan = new ScanRequest(ticket.QrToken);
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.PostAsJsonAsync($"{path}/scan", scan)).StatusCode);
+        Assert.Equal(6, (await admin.GetFromJsonAsync<List<ManifestStop>>($"{path}/manifest"))!.Count);
+        var result = await admin.PostAsJsonAsync($"{path}/scan", scan);
+        var verification = (await result.Content.ReadFromJsonAsync<ScanView>(Json))!;
+        Assert.Equal(ScanResult.Valid, verification.Result);
+        Assert.Equal(new ScannedTicket(ticket.Id, "Alice Saleh", "Campus Express", Direction.Outbound,
+            clock.Now.AddHours(3), "Stop 1", "Stop 5", "Bus One", "ABC", TicketStatus.Used), verification.Ticket);
+        Assert.Null((await student.GetFromJsonAsync<TicketView>($"tickets/{ticket.Id}", Json))!.QrToken);
+        Assert.Equal(HttpStatusCode.Conflict, (await student.GetAsync($"tickets/{ticket.Id}/qr")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await student.PostAsync($"tickets/{ticket.Id}/cancel", null)).StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task FleetChangesPreserveSnapshotsAndControlAccess()
+    {
+        using var admin = await Login(owner);
+        using var member = await Login(alice);
+        var bus = $"admin/buses/{busId}";
+        var assignment = $"admin/trips/{first}/staff";
+        var update = new BusRequest(owner, " abc ", 12, false);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("admin/buses", update)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("admin/buses", update with { PlateNumber = "DEF" })).StatusCode);
+        (await admin.PutAsJsonAsync(bus, update)).EnsureSuccessStatusCode();
+        Assert.Equal(12, (await admin.GetFromJsonAsync<Bus>(bus))!.Capacity);
+        Assert.Equal(1, await Run<AppDbContext, int>(db => db.Trips.Where(t => t.Id == first).Select(t => t.Capacity).SingleAsync()));
+        Assert.Equal("SalesClosed", await Outcome(Buy(bob, Request(first, "disabled"))));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(assignment, new StaffRequest([alice]))).StatusCode);
+        (await admin.PostAsJsonAsync($"{bus}/members", new AddMember(alice))).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"{bus}/members", new AddMember(alice))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(assignment, new StaffRequest([alice, alice]))).StatusCode);
+        (await admin.PutAsJsonAsync(assignment, new StaffRequest([alice]))).EnsureSuccessStatusCode();
+        Assert.Equal(first, Assert.Single((await member.GetFromJsonAsync<List<Assignment>>("staff/trips", Json))!).TripId);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"{bus}/members/{alice}")).StatusCode);
+        (await admin.PutAsJsonAsync(assignment, new StaffRequest([]))).EnsureSuccessStatusCode();
+        (await admin.DeleteAsync($"{bus}/members/{alice}")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync($"staff/trips/{first}/manifest")).StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task FailedPaymentIsReplayableButNewKeyCanSucceed()
+    {
+        using var declining = factory.WithWebHostBuilder(b => b.ConfigureServices(services =>
+            services.AddSingleton<IPaymentProvider>(new MockPaymentProvider(true))));
+        await using var scope = declining.Services.CreateAsyncScope();
+        var request = Request(first, "fail");
+        var service = scope.ServiceProvider.GetRequiredService<TicketService>();
+        Assert.Equal("MockDeclined", await Outcome(service.Purchase(alice, request, default)));
+        Assert.Equal("MockDeclined", await Outcome(Buy(alice, request)));
+        Assert.Equal(1, await Run<AppDbContext, int>(db => db.Payments.CountAsync()));
+        Assert.Equal(0, await Run<AppDbContext, int>(db => db.Tickets.CountAsync()));
+        var ticket = await Buy(alice, Request(first, "success"));
+        await Cancel(ticket.Id);
+        using var client = await Login(alice);
+        var response = await client.PostAsJsonAsync("tickets/purchase", Request(first, "wallet", PaymentMethod.InternalWallet), Json);
+        response.EnsureSuccessStatusCode();
+        var history = await client.GetFromJsonAsync<List<WalletTransaction>>("wallet/transactions", Json);
+        Assert.Equal([TransactionKind.Purchase, TransactionKind.Refund], history!.Select(e => e.Kind));
+    }
+}
