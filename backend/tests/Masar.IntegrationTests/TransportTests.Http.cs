@@ -22,11 +22,11 @@ public sealed partial class TransportTests
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private async Task<HttpClient> Login(Guid user)
+    private async Task<HttpClient> Login(int user)
     {
         var client = factory.CreateClient();
         client.BaseAddress = new Uri("https://localhost/api/v1/");
-        using var response = await client.PostAsJsonAsync("auth/login", new { userName = user.ToString(), password });
+        using var response = await client.PostAsJsonAsync("auth/login", new { userName = userNames[user], password });
         response.EnsureSuccessStatusCode();
         var access = await response.Content.ReadFromJsonAsync<AccessToken>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access!.Token);
@@ -45,6 +45,10 @@ public sealed partial class TransportTests
         var purchase = await student.PostAsJsonAsync("tickets/purchase", Request(first, "key"), Json);
         purchase.EnsureSuccessStatusCode();
         var ticket = (await purchase.Content.ReadFromJsonAsync<TicketView>(Json))!;
+        Assert.True(ticket.Id > 0);
+        Assert.True(ticket.PaymentId > 0);
+        Assert.Equal(ticket.Id, await Run<AppDbContext, int>(db => db.AuditLogs
+            .Where(a => a.Action == "TicketIssued").Select(a => a.ResourceId).SingleAsync()));
         Assert.Equal(43, ticket.QrToken!.Length);
         var qr = await student.GetAsync($"tickets/{ticket.Id}/qr");
         Assert.Equal("image/png", qr.Content.Headers.ContentType?.MediaType);
@@ -84,7 +88,13 @@ public sealed partial class TransportTests
         var assignment = $"admin/trips/{first}/staff";
         var update = new BusRequest(owner, " abc ", 12, false);
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("admin/buses", update)).StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("admin/buses", update with { PlateNumber = "DEF" })).StatusCode);
+        using var created = await admin.PostAsJsonAsync("admin/buses", update with { PlateNumber = "DEF" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var createdBus = (await created.Content.ReadFromJsonAsync<Bus>())!;
+        Assert.True(createdBus.Id > 0);
+        Assert.NotEqual(busId, createdBus.Id);
+        Assert.Equal(createdBus.Id, await Run<AppDbContext, int>(db => db.AuditLogs
+            .Where(a => a.Action == "BusCreated").Select(a => a.ResourceId).SingleAsync()));
         (await admin.PutAsJsonAsync(bus, update)).EnsureSuccessStatusCode();
         Assert.Equal(12, (await admin.GetFromJsonAsync<Bus>(bus))!.Capacity);
         Assert.Equal(1, await Run<AppDbContext, int>(db => db.Trips.Where(t => t.Id == first).Select(t => t.Capacity).SingleAsync()));
@@ -118,7 +128,10 @@ public sealed partial class TransportTests
         using var client = await Login(alice);
         var response = await client.PostAsJsonAsync("tickets/purchase", Request(first, "wallet", PaymentMethod.InternalWallet), Json);
         response.EnsureSuccessStatusCode();
+        var walletTicket = (await response.Content.ReadFromJsonAsync<TicketView>(Json))!;
         var history = await client.GetFromJsonAsync<List<WalletTransaction>>("wallet/transactions", Json);
         Assert.Equal([TransactionKind.Purchase, TransactionKind.Refund], history!.Select(e => e.Kind));
+        Assert.Equal(walletTicket.PaymentId, history![0].PaymentId);
+        Assert.Equal(ticket.PaymentId, history[1].PaymentId);
     }
 }

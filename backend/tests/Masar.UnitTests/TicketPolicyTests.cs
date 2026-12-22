@@ -25,13 +25,13 @@ public sealed class TicketPolicyTests
     [InlineData(Direction.Return)]
     public void RequiresOrderedStopsAndCampusOnCorrectEnd(Direction direction)
     {
-        var campus = Guid.NewGuid();
-        var first = new StopChoice(Guid.NewGuid(), 2, 5, direction == Direction.Return ? campus : null);
-        var last = new StopChoice(Guid.NewGuid(), 9, 70, direction == Direction.Outbound ? campus : null);
-        var request = new PurchaseRequest(Guid.NewGuid(), first.Id, last.Id, PaymentMethod.Mock, "one");
+        const int campus = 1;
+        var first = new StopChoice(11, 2, 5, direction == Direction.Return ? campus : null);
+        var last = new StopChoice(12, 9, 70, direction == Direction.Outbound ? campus : null);
+        var request = new PurchaseRequest(21, first.Id, last.Id, PaymentMethod.Mock, "one");
         TicketPolicy.ValidateStops([first, last], request, direction, campus);
         Assert.Throws<RuleException>(() => TicketPolicy.ValidateStops([first], request, direction, campus));
-        Assert.Throws<RuleException>(() => TicketPolicy.ValidateStops([first, last], request, direction, Guid.NewGuid()));
+        Assert.Throws<RuleException>(() => TicketPolicy.ValidateStops([first, last], request, direction, 2));
         Assert.Throws<RuleException>(() => TicketPolicy.ValidateStops([first, last], request with
             { BoardingRouteStopId = last.Id, AlightingRouteStopId = first.Id }, direction, campus));
     }
@@ -39,7 +39,7 @@ public sealed class TicketPolicyTests
     [Fact]
     public void BusRequiresPositiveCapacityAndNormalizesPlates()
     {
-        var request = new BusRequest(Guid.NewGuid(), " ab-25 ", 20);
+        var request = new BusRequest(1, " ab-25 ", 20);
         Assert.Equal("AB-25", request.ValidatePlate());
         Assert.Throws<RuleException>(() => (request with { Capacity = 0 }).ValidatePlate());
     }

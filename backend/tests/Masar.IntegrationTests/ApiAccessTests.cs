@@ -21,7 +21,7 @@ public sealed class ApiAccessTests
         foreach (var path in new[] { "admin/buses", "wallet", "payments", "tickets", "staff/trips" })
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/api/v1/{path}")).StatusCode);
 
-        foreach (var path in new[] { "tickets/purchase", $"staff/trips/{Guid.NewGuid()}/scan", $"admin/trips/{Guid.NewGuid()}/cancel" })
+        foreach (var path in new[] { "tickets/purchase", "staff/trips/1/scan", "admin/trips/1/cancel" })
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync($"/api/v1/{path}", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsJsonAsync("/api/v1/auth/login",
             new { userName = Guid.NewGuid().ToString(), password = Guid.NewGuid().ToString() })).StatusCode);

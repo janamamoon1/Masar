@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | 1 | [Program.cs](src/Masar.Api/Program.cs)، [DependencyInjection.cs](src/Masar.Infrastructure/DependencyInjection.cs)، [ApiConfiguration.cs](src/Masar.Api/ApiConfiguration.cs) | تسجيل الخدمات وEF وIdentity، ثم المصادقة والصلاحيات، إعداد Scalar وتحويل أخطاء العمل إلى Problem Details. |
 | 2 | [Transport.cs](src/Masar.Domain/Transport.cs)، [Ticketing.cs في Domain](src/Masar.Domain/Ticketing.cs) | افصل بين الحافلة والرحلة والمسار والمحطة. تتبّع حالات التذكرة والدفع، وما تفعله التذكرة والمحفظة عند المسح والخصم والاسترداد. |
-| 3 | [AppDbContext.cs](src/Masar.Infrastructure/Persistence/AppDbContext.cs)، [ModelConfiguration.cs](src/Masar.Infrastructure/Persistence/ModelConfiguration.cs)، [Migrations](src/Masar.Infrastructure/Persistence/Migrations) | جداول PostgreSQL وعلاقاتها، القيود والفهارس الفريدة، وتطوّر المخطط من الترحيل الأول إلى السياسات المعتمدة. |
+| 3 | [AppDbContext.cs](src/Masar.Infrastructure/Persistence/AppDbContext.cs)، [ModelConfiguration.cs](src/Masar.Infrastructure/Persistence/ModelConfiguration.cs)، [Migrations](src/Masar.Infrastructure/Persistence/Migrations) | جداول PostgreSQL وعلاقاتها، القيود والفهارس الفريدة، ومخطط InitialCreate الموحّد. |
 | 4 | [BusesController.cs](src/Masar.Api/Controllers/BusesController.cs)، [TripsController.cs](src/Masar.Api/Controllers/TripsController.cs)، [Fleet.cs](src/Masar.Application/Fleet.cs)، [FleetService.cs](src/Masar.Infrastructure/FleetService.cs) | إدارة الأسطول والتعيينات. قارن بين قفل الحافلة وتغيير أعضاء الرحلة وتسجيل الأحداث. |
 | 5 | [TicketsController.cs](src/Masar.Api/Controllers/TicketsController.cs)، [Ticketing.cs في Application](src/Masar.Application/Ticketing.cs)، [TicketService.cs](src/Masar.Infrastructure/TicketService.cs)، [MockPaymentProvider.cs](src/Masar.Infrastructure/MockPaymentProvider.cs) | تتبّع `Purchase` من الطلب إلى قواعد المحطات، مفتاح إعادة المحاولة، الدفع وإصدار التذكرة. |
 | 6 | [WalletController.cs](src/Masar.Api/Controllers/WalletController.cs)، [PaymentsController.cs](src/Masar.Api/Controllers/PaymentsController.cs)، [WalletService.cs](src/Masar.Infrastructure/WalletService.cs)، [TicketService.Cancellation.cs](src/Masar.Infrastructure/TicketService.Cancellation.cs) | قراءة دفعات الطالب ورصيده، وإنشاء المحفظة والخصم منه، وإلغاء التذكرة أو الرحلة واسترداد المدفوعات. |
@@ -38,7 +38,7 @@
 - **إلغاء الرحلة.** بعد التحقق من الحالة والوقت والسبب، تُلغى الرحلة وتُسترد التذاكر الصادرة حتى خارج مهلة إلغاء الطالب. تُترك التذاكر المستعملة دون استرداد. طلب الإلغاء المكرّر لا ينشئ استردادًا جديدًا، وتتوقّف المشتريات الجديدة.
 - **QR.** تحتوي الصورة على توكن عشوائي فقط. تخزّن قاعدة البيانات بصمته للبحث ونسخة محمية لاسترجاعه. قائمة التذاكر لا تعرض التوكن. يتيحه الشراء وتفاصيل تذكرة `Issued`، وتعرضه نقطة الصورة بصيغة PNG. يحتاج الموظف إلى تعيين فعلي على الرحلة حتى لو كان مسؤولًا. تتحقق الخدمة من الرحلة والدفع وحالة التذكرة، ثم تسجّل المحاولة وتحوّل التذكرة إلى `Used` عند النجاح. قفل الرحلة وفهرس المسح الناجح يمنعان نجاح عمليتين على التذكرة نفسها.
 - **كشف المحطات.** يمزج كشف الرحلة ترتيب `RouteStops` مع التذاكر غير الملغاة، بما فيها المستعملة. الوصول المتوقّع يساوي وقت المغادرة زائد `ArrivalOffsetMinutes`. قيمة `shouldStop` صحيحة عند أول وآخر محطة أو وجود صعود أو نزول.
-- **قاعدة البيانات.** تفرض الفهارس تذكرة غير ملغاة واحدة للطالب في الرحلة، ودفعة واحدة لكل طالب ومفتاح، وقيدًا لكل نوع معاملة ودفعة، ومسحًا ناجحًا واحدًا لكل تذكرة. أوّل ترحيل ينشئ الأساس والثاني يزيل أعمدة صلاحية QR ويضيف حقول الأسماء، مع الاحتفاظ بسجل المحاولات السابقة.
+- **قاعدة البيانات.** تفرض الفهارس تذكرة غير ملغاة واحدة للطالب في الرحلة، ودفعة واحدة لكل طالب ومفتاح، وقيدًا لكل نوع معاملة ودفعة، ومسحًا ناجحًا واحدًا لكل تذكرة. ينشئ InitialCreate المخطط النهائي بمعرّفات صحيحة يولّدها PostgreSQL. استخدم قاعدة فارغة لهذا المخطط واترك قواعد التطوير السابقة منفصلة.
 
 ## 3. تجهيز Scalar محليًا
 
@@ -61,7 +61,7 @@ $env:Jwt__SigningKey = [Convert]::ToBase64String([Security.Cryptography.RandomNu
 
 ### البيانات التي تحتاجها قبل التجربة
 
-الترحيلات تنشئ الجداول وإعداد الإلغاء الابتدائي. وجود حسابات صالحة ورحلات مجدولة يتطلب بيانات من Backend 1 أو تهيئة محلية مماثلة لما يبنيه `InitializeAsync` في [TransportTests.cs](tests/Masar.IntegrationTests/TransportTests.cs). هذه الاختبارات تستخدم قواعد بيانات مؤقتة خاصة بها. اتبع نفس ترتيب التهيئة في بيئة Scalar الخاصة بك.
+ترحيل InitialCreate ينشئ الجداول وإعداد الإلغاء الابتدائي. وجود حسابات صالحة ورحلات مجدولة يتطلب بيانات من Backend 1 أو تهيئة محلية مماثلة لما يبنيه `InitializeAsync` في [TransportTests.cs](tests/Masar.IntegrationTests/TransportTests.cs). هذه الاختبارات تستخدم قواعد بيانات مؤقتة خاصة بها. اتبع نفس ترتيب التهيئة في بيئة Scalar الخاصة بك.
 
 1. جهّز حساب مسؤول بدور `Admin`، ومالكًا للحافلة، وموظفًا، وطالبين بحسابين مستقلين وسجلّين في `Students`. يمكن للمسؤول أن يكون المالك. جهّز كذلك حسابًا بلا تعيين لتجربة رفض المسح. أنشئ الحسابات بكلمات مرور Identity عبر `UserManager`.
 2. جهّز جامعة ومدينة ومحطات ومسار ذهاب باسم واضح. اربط آخر محطة بالجامعة نفسها. اجعل ترتيب المحطات مثل 0 ثم 1 ثم 2 ثم 3، وإزاحاتها بالدقائق مثل 0 و5 و10 و20. أنشئ مسار عودة مستقلًا يبدأ بمحطة الجامعة لتجربة الاتجاه الثاني.
@@ -90,7 +90,7 @@ $env:Jwt__SigningKey = [Convert]::ToBase64String([Security.Cryptography.RandomNu
 
 ```json
 {
-  "ownerId": "<Identity GUID للمالك>",
+  "ownerId": 1,
   "name": "حافلة الجامعة 1",
   "plateNumber": " masar-101 ",
   "capacity": 12,
@@ -105,8 +105,8 @@ $env:Jwt__SigningKey = [Convert]::ToBase64String([Security.Cryptography.RandomNu
 | أرسل سعة 0 | `400 InvalidBus`. |
 | `PUT /admin/buses/{busId}` بنفس حقول الإنشاء مع سعة أخرى | `200`. سعة الرحلات الموجودة تبقى كما جُدولت. استعمل رحلة المقعد الواحد للتحقق من حد الحجز. |
 | اجعل `isActive` يساوي `false` ثم حاول شراءً جديدًا من حساب طالب | `409 SalesClosed`. أعد التفعيل لمواصلة السيناريوهات. |
-| `POST /admin/buses/{busId}/members` بجسم `{"userId":"<staffUserId>"}`، ثم `GET` على المسار ذاته | `204` للإضافة وظهور العضو في القائمة. إعادة الإضافة تعطي `409 AlreadyOnBus`. |
-| `PUT /admin/trips/{tripId}/staff` بجسم `{"userIds":["<staffUserId>"]}`، ثم `GET` على المسار نفسه | `204` للتعيين ثم قائمة معرّفات. حساب غير عضو وغير مالك يعطي `400 NotOnBus`، ومعرّف مكرّر في القائمة يعطي `400 DuplicateAssignment`. |
+| `POST /admin/buses/{busId}/members` بجسم `{"userId":2}`، ثم `GET` على المسار ذاته | `204` للإضافة وظهور العضو في القائمة. إعادة الإضافة تعطي `409 AlreadyOnBus`. |
+| `PUT /admin/trips/{tripId}/staff` بجسم `{"userIds":[2]}`، ثم `GET` على المسار نفسه | `204` للتعيين ثم قائمة معرّفات. حساب غير عضو وغير مالك يعطي `400 NotOnBus`، ومعرّف مكرّر في القائمة يعطي `400 DuplicateAssignment`. |
 | عاين `GET /staff/trips` من حساب الموظف | تظهر تعييناته فقط مرتبة بوقت الرحلة. |
 | `DELETE /admin/buses/{busId}/members/{staffUserId}` بينما الموظف معيّن | `409 RemoveActiveAssignmentsFirst`. استبدل قائمة التعيين بقائمة لا تحتويه في كل رحلة نشطة، ثم أعد الحذف وتوقّع `204`. أعد تخصيصه قبل تجربة المسح. |
 
@@ -116,9 +116,9 @@ $env:Jwt__SigningKey = [Convert]::ToBase64String([Security.Cryptography.RandomNu
 
 ```json
 {
-  "tripId": "<tripId>",
-  "boardingRouteStopId": "<boardingRouteStopId>",
-  "alightingRouteStopId": "<alightingRouteStopId>",
+  "tripId": 3,
+  "boardingRouteStopId": 21,
+  "alightingRouteStopId": 22,
   "paymentMethod": "Mock",
   "idempotencyKey": "scalar-purchase-01"
 }
@@ -169,7 +169,7 @@ $env:Jwt__SigningKey = [Convert]::ToBase64String([Security.Cryptography.RandomNu
 | امسح تذكرة صالحة قبل موعد رحلة `Scheduled` بساعات أو بعد وقت المغادرة على رحلة لا تزال `InProgress` | `Valid` في الحالتين مع تذكرة مستقلة غير مستعملة لكل تجربة. تنطبق حالة الرحلة والدفع على القبول، لا عمر QR. |
 | امسح تذكرة غير مستخدمة على رحلة `Completed` | `Invalid`. الحالة تحتاج ضبطها من Backend 1 أو من بيانات بيئة الاختبار. اختبار دفعة فاشلة مرتبطة بتذكرة موجودة يستخدم بيانات اختبار مضبوطة، لأن مسار الشراء الطبيعي لا يصدر هذه التذكرة. |
 | اطلب `GET /staff/trips/{tripId}/manifest` قبل الشراء وبعده وبعد الإلغاء | تظهر المحطات بالترتيب، مع `expectedArrivalAt` و`boardingPassengerCount` و`alightingPassengerCount`. تحقق من احتساب التذكرة المستعملة واستبعاد الملغاة، ومن أن المحطة الوسطى الخالية لها `shouldStop: false`. |
-| افحص نتيجة مسح تذكرة متطابقة | يتضمن `ticket` حقول `ticketNumber`، `studentFullName`، `routeName`، `travelDirection`، `departureAt`، `boardingStop`، `alightingStop`، `busName`، `busPlateNumber`، `ticketStatus`. رقم التذكرة هو GUID نفسه. الأسماء الناقصة تظهر `null` حتى تعبئة بياناتها. |
+| افحص نتيجة مسح تذكرة متطابقة | يتضمن `ticket` حقول `ticketNumber`، `studentFullName`، `routeName`، `travelDirection`، `departureAt`، `boardingStop`، `alightingStop`، `busName`، `busPlateNumber`، `ticketStatus`. رقم التذكرة هو معرّفها الصحيح. الأسماء الناقصة تظهر `null` حتى تعبئة بياناتها. |
 
 ### هـ. الوصول والتزامن
 
@@ -182,12 +182,12 @@ $env:Jwt__SigningKey = [Convert]::ToBase64String([Security.Cryptography.RandomNu
 
 | الموضوع | الاتفاق المطلوب |
 | --- | --- |
-| Identity وتسجيل الطلاب | اتفقوا على مسار التسجيل وتفعيل الحسابات وإسناد الدور `Admin`، واستخدموا جداول Identity الحالية ومعرّفات `Guid`. اربطوا المستخدم بسجل الطالب عبر `Students.UserId` واملؤوا `FullName`. تسجيل الدخول الحالي يعتمد على كلمة مرور Identity ويستبعد الحسابات ذات المصادقة الثنائية المفعّلة. |
+| Identity وتسجيل الطلاب | اتفقوا على مسار التسجيل وتفعيل الحسابات وإسناد الدور `Admin`، واستخدموا جداول Identity الحالية ومعرّفات `int`. اربطوا المستخدم بسجل الطالب عبر `Students.UserId` واملؤوا `FullName`. تسجيل الدخول الحالي يعتمد على كلمة مرور Identity ويستبعد الحسابات ذات المصادقة الثنائية المفعّلة. |
 | بيانات النقل | Backend 1 يهيّئ الجامعات والمدن والمحطات والمسارات والرحلات. اتفقوا على اسم المسار وتعبئة السجلات القديمة، وربط محطة الحرم بجامعتها وفصل مساري الذهاب والعودة، وترتيب المحطات والإزاحات. إدارة الحافلات تملأ `Buses.Name`. |
 | عقد المعرّفات | جدول `Stops` يصف المكان. جدول `RouteStops` يصف ظهور المكان على المسار وترتيبه. الشراء يحتاج معرّف `RouteStops.Id` لكل طرف. اتفقوا على كيفية تقديم هذه القيم ومعرّفات الرحلات للعميل. |
 | إنشاء الرحلة | عند الجدولة، انسخوا سعة الحافلة إلى سعة الرحلة وحددوا الأجرة ومغادرة UTC وابدؤوا بصفر مقاعد مشغولة على رحلة جديدة. لا تعيدوا حساب العدد أو تحديثه خارج مسارات التذاكر. ثبّتوا مسار الرحلة بعد فتحها للبيع، واستعملوا مسارًا جديدًا للتعديلات التشغيلية. |
 | دورة حياة الرحلة | اتفقوا على من ينقل الرحلة إلى `InProgress` ثم `Completed` ومتى. المسح يعتمد على الحالة التشغيلية، والبيع وإلغاء الطالب يتحققان أيضًا من وقت المغادرة. عند إلغاء الخدمة استدعوا عملية إلغاء الرحلة حتى تُحرّر المقاعد وتُنفّذ الاستردادات. |
-| المخطط والترحيلات | راجعوا المخطط وسجل EF قبل الدمج أو التشغيل في بيئة مشتركة. نسّقوا ترتيب `UniversityTicketing` ثم `ConfirmTicketPolicies` وأي ترحيلات من Backend 1. نفّذوا تحديث المخطط وتحديث التطبيق بشكل متوافق، واملؤوا حقول الأسماء بعد الترحيل إن لزم. |
+| المخطط والترحيلات | راجعوا المخطط وسجل EF قبل الدمج أو التشغيل في بيئة مشتركة. نسّقوا اعتماد `InitialCreate` كترحيل أول على قاعدة فارغة قبل إضافة ترحيلات Backend 1. حدّثوا العملاء لاستخدام الأرقام واطلبوا تسجيل الدخول من جديد. |
 | الإعدادات والتشغيل | اتفقوا على من يدير `SystemSettings.CancellationWindowMinutes`، ومفاتيح JWT وData Protection، وسياسة حماية بيانات الطالب في السجلات. تحتاج النسخ المتعددة إلى مفاتيح Data Protection مستدامة ومشتركة حتى يُعاد عرض QR القديم. شغّلوا المدفوعات الوهمية في بيئة الاختبار المخصصة. |
 
 راجع [دليل التكامل التقني](TICKETING.md) لأوامر الترحيل وخطوات النشر، و[قاموس المصطلحات](GLOSSARY.md) لمعاني كيانات النظام.

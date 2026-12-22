@@ -13,8 +13,8 @@ public sealed class BusesController(FleetService fleet) : ApiController
     [HttpGet]
     public Task<List<Bus>> List(CancellationToken ct) => fleet.List(ct);
 
-    [HttpGet("{id:guid}")]
-    public Task<Bus> Details(Guid id, CancellationToken ct) => fleet.Details(id, ct);
+    [HttpGet("{id:int}")]
+    public Task<Bus> Details(int id, CancellationToken ct) => fleet.Details(id, ct);
 
     [HttpPost]
     public async Task<ActionResult<Bus>> Create(BusRequest request, CancellationToken ct)
@@ -23,21 +23,21 @@ public sealed class BusesController(FleetService fleet) : ApiController
         return CreatedAtAction(nameof(Details), new { id = bus.Id }, bus);
     }
 
-    [HttpPut("{id:guid}")]
-    public Task<Bus> Update(Guid id, BusRequest request, CancellationToken ct) => fleet.Save(UserId, id, request, ct);
+    [HttpPut("{id:int}")]
+    public Task<Bus> Update(int id, BusRequest request, CancellationToken ct) => fleet.Save(UserId, id, request, ct);
 
-    [HttpGet("{id:guid}/members")]
-    public Task<List<Guid>> Members(Guid id, CancellationToken ct) => fleet.Members(id, ct);
+    [HttpGet("{id:int}/members")]
+    public Task<List<int>> Members(int id, CancellationToken ct) => fleet.Members(id, ct);
 
-    [HttpPost("{id:guid}/members")]
-    public async Task<IActionResult> Add(Guid id, AddMember request, CancellationToken ct)
+    [HttpPost("{id:int}/members")]
+    public async Task<IActionResult> Add(int id, AddMember request, CancellationToken ct)
     {
         await fleet.ChangeMember(UserId, id, request.UserId, true, ct);
         return NoContent();
     }
 
-    [HttpDelete("{id:guid}/members/{userId:guid}")]
-    public async Task<IActionResult> Remove(Guid id, Guid userId, CancellationToken ct)
+    [HttpDelete("{id:int}/members/{userId:int}")]
+    public async Task<IActionResult> Remove(int id, int userId, CancellationToken ct)
     {
         await fleet.ChangeMember(UserId, id, userId, false, ct);
         return NoContent();

@@ -9,7 +9,7 @@ internal static class ModelConfiguration
     internal static void ConfigureTransport(this ModelBuilder model)
     {
         var student = model.Entity<Student>();
-        student.HasOne<IdentityUser<Guid>>().WithOne().HasForeignKey<Student>(s => s.UserId);
+        student.HasOne<IdentityUser<int>>().WithOne().HasForeignKey<Student>(s => s.UserId);
         student.HasOne<University>().WithMany().HasForeignKey(s => s.UniversityId);
         model.Entity<Stop>().HasOne<City>().WithMany().HasForeignKey(s => s.CityId);
         model.Entity<Stop>().HasOne<University>().WithMany().HasForeignKey(s => s.UniversityId);
@@ -22,7 +22,7 @@ internal static class ModelConfiguration
             """));
 
         var bus = model.Entity<Bus>();
-        bus.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(b => b.OwnerId);
+        bus.HasOne<IdentityUser<int>>().WithMany().HasForeignKey(b => b.OwnerId);
         bus.Property(b => b.PlateNumber).HasMaxLength(32);
         bus.HasIndex(b => b.PlateNumber).IsUnique();
         bus.ToTable(t => t.HasCheckConstraint("CK_Bus", """
@@ -32,11 +32,11 @@ internal static class ModelConfiguration
         var member = model.Entity<BusMember>();
         member.HasKey(m => new { m.BusId, m.UserId });
         member.HasOne<Bus>().WithMany().HasForeignKey(m => m.BusId);
-        member.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(m => m.UserId);
+        member.HasOne<IdentityUser<int>>().WithMany().HasForeignKey(m => m.UserId);
         var staff = model.Entity<TripStaff>();
         staff.HasKey(s => new { s.TripId, s.UserId });
         staff.HasOne<Trip>().WithMany().HasForeignKey(s => s.TripId);
-        staff.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(s => s.UserId);
+        staff.HasOne<IdentityUser<int>>().WithMany().HasForeignKey(s => s.UserId);
 
         model.Entity<Trip>().ToTable(t =>
         {
@@ -49,8 +49,8 @@ internal static class ModelConfiguration
                 """);
         });
         var audit = model.Entity<AuditLog>();
-        audit.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(a => a.ActorId);
-        audit.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(a => a.SubjectUserId);
+        audit.HasOne<IdentityUser<int>>().WithMany().HasForeignKey(a => a.ActorId);
+        audit.HasOne<IdentityUser<int>>().WithMany().HasForeignKey(a => a.SubjectUserId);
         audit.HasIndex(a => new { a.ResourceId, a.CreatedAt });
     }
 
@@ -101,11 +101,12 @@ internal static class ModelConfiguration
 
         var wallet = model.Entity<Wallet>();
         wallet.HasKey(w => w.StudentId);
+        wallet.Property(w => w.StudentId).ValueGeneratedNever();
         wallet.HasOne<Student>().WithOne().HasForeignKey<Wallet>(w => w.StudentId);
         wallet.ToTable(t => t.HasCheckConstraint("CK_Balance", "\"Balance\" >= 0"));
         var entry = model.Entity<WalletTransaction>();
         entry.HasOne<Wallet>().WithMany().HasForeignKey(e => e.StudentId);
-        entry.HasOne<Payment>().WithMany().HasForeignKey(e => e.PaymentId);
+        entry.HasOne<Payment>("Payment").WithMany().HasForeignKey(e => e.PaymentId);
         entry.HasIndex(e => new { e.PaymentId, e.Kind }).IsUnique();
         entry.HasIndex(e => new { e.StudentId, e.CreatedAt });
         entry.ToTable(t => t.HasCheckConstraint("CK_WalletTransaction", """
@@ -119,7 +120,7 @@ internal static class ModelConfiguration
             value => ParseScanResult(value));
         scan.HasOne<Ticket>().WithMany().HasForeignKey(s => s.TicketId);
         scan.HasOne<Trip>().WithMany().HasForeignKey(s => s.TripId);
-        scan.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(s => s.StaffId);
+        scan.HasOne<IdentityUser<int>>().WithMany().HasForeignKey(s => s.StaffId);
         scan.HasIndex(s => s.TicketId).IsUnique().HasFilter("\"Result\" = 'Valid'");
         scan.HasIndex(s => new { s.TicketId, s.ScannedAt });
         scan.ToTable(t => t.HasCheckConstraint("CK_ValidScan", """

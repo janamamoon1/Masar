@@ -8,7 +8,7 @@ namespace Masar.Infrastructure;
 public sealed partial class TicketService(AppDbContext db, TimeProvider clock, IPaymentProvider provider,
     ITicketTokens tokens, WalletService wallets)
 {
-    public async Task<TicketView> Purchase(Guid userId, PurchaseRequest request, CancellationToken ct)
+    public async Task<TicketView> Purchase(int userId, PurchaseRequest request, CancellationToken ct)
     {
         request.Validate();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -48,7 +48,7 @@ public sealed partial class TicketService(AppDbContext db, TimeProvider clock, I
         db.Payments.Add(payment);
         payment.FailureCode = request.PaymentMethod switch
         {
-            PaymentMethod.Mock => await provider.Charge(payment.Id, payment.Amount, ct) ? null : "MockDeclined",
+            PaymentMethod.Mock => await provider.Charge(payment.Amount, ct) ? null : "MockDeclined",
             PaymentMethod.InternalWallet => await wallets.TryDebit(payment, ct) ? null : "InsufficientBalance",
             _ => throw new RuleException("InvalidPaymentMethod", ErrorKind.Invalid)
         };
@@ -73,12 +73,14 @@ public sealed partial class TicketService(AppDbContext db, TimeProvider clock, I
         var ticket = new Ticket
         {
             StudentId = student.Id, TripId = trip.Id, BoardingRouteStopId = boarding.Id,
-            AlightingRouteStopId = request.AlightingRouteStopId, PaymentId = payment.Id,
+            AlightingRouteStopId = request.AlightingRouteStopId, Payment = payment,
             Fare = payment.Amount, IssuedAt = now,
             TokenHash = token.Hash, ProtectedToken = token.Protected
         };
         db.Tickets.Add(ticket);
         trip.OccupiedSeats++;
+        // The audit resource ID is available after PostgreSQL inserts the ticket.
+        await db.SaveChangesAsync(ct);
         db.Audit(userId, "TicketIssued", ticket.Id, now);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -90,7 +92,7 @@ public sealed partial class TicketService(AppDbContext db, TimeProvider clock, I
             t.IssuedAt, t.UsedAt, t.CancelledAt,
             includeToken && t.Status == TicketStatus.Issued ? tokens.Reveal(t.ProtectedToken) : null);
 
-    public async Task<List<TicketView>> Tickets(Guid userId, CancellationToken ct)
+    public async Task<List<TicketView>> Tickets(int userId, CancellationToken ct)
     {
         var studentId = await wallets.StudentId(userId, ct);
         var tickets = await db.Tickets.AsNoTracking().Where(t => t.StudentId == studentId)
@@ -98,7 +100,7 @@ public sealed partial class TicketService(AppDbContext db, TimeProvider clock, I
         return tickets.Select(t => View(t, false)).ToList();
     }
 
-    public async Task<TicketView> Details(Guid userId, Guid id, CancellationToken ct)
+    public async Task<TicketView> Details(int userId, int id, CancellationToken ct)
     {
         var studentId = await wallets.StudentId(userId, ct);
         var ticket = await db.Tickets.AsNoTracking().SingleOrDefaultAsync(t => t.StudentId == studentId && t.Id == id, ct)
@@ -106,15 +108,15 @@ public sealed partial class TicketService(AppDbContext db, TimeProvider clock, I
         return View(ticket);
     }
 
-    private IQueryable<PaymentView> PaymentsFor(Guid studentId, Guid? id = null) =>
+    private IQueryable<PaymentView> PaymentsFor(int studentId, int? id = null) =>
         db.Payments.Where(p => p.StudentId == studentId && (id == null || p.Id == id)).OrderByDescending(p => p.CreatedAt)
             .Select(p => new PaymentView(p.Id, p.TripId, p.Ticket == null ? null : p.Ticket.Id,
                 p.Method, p.Amount, p.Status, p.CreatedAt, p.RefundedAt, p.FailureCode));
 
-    public async Task<List<PaymentView>> Payments(Guid userId, CancellationToken ct) =>
+    public async Task<List<PaymentView>> Payments(int userId, CancellationToken ct) =>
         await PaymentsFor(await wallets.StudentId(userId, ct)).ToListAsync(ct);
 
-    public async Task<PaymentView> PaymentDetails(Guid userId, Guid id, CancellationToken ct) =>
+    public async Task<PaymentView> PaymentDetails(int userId, int id, CancellationToken ct) =>
         await PaymentsFor(await wallets.StudentId(userId, ct), id).SingleOrDefaultAsync(ct)
         ?? throw new RuleException("PaymentNotFound", ErrorKind.Missing);
 }

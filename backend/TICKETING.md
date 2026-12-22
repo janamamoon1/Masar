@@ -2,9 +2,9 @@
 
 ## Shared foundation and deployment
 
-The database-setup branch contained an empty context and no EF migrations. `20261220142702_UniversityTicketing` is the first migration. It creates the shared and Backend 2 tables and a single settings row. It creates no accounts or sample journeys. Coordinate with Backend 1 before merging a separate initial migration. If an environment already has tables created outside this history, compare the generated SQL with that schema before deployment.
+The `InitialCreate` migration creates the final shared Identity and Backend 2 schema on an empty PostgreSQL database. It replaces the two pre-merge migrations and seeds the cancellation setting without creating accounts or journeys. Use a fresh database or empty schema. An existing UUID-based database needs a separate conversion plan if its data must be retained.
 
-The follow-up migration `20261220155746_ConfirmTicketPolicies` removes the QR time columns, boarding-window settings and extra pre-departure cutoff. It retains the configured cancellation duration, all scan records and the scheduled stop offsets. Previously recorded time-based rejections read as Invalid. Coordinate the schema and API upgrade because older binaries expect the removed columns. A rollback reconstructs default historical windows from the current schedule and loses the new name fields. Back up any custom settings and name data first.
+PostgreSQL generates primary IDs using integer identity columns. Membership and assignment keys use their related IDs, wallets use the student ID, and the singleton settings row keeps ID 1. API identifiers are JSON numbers, including `ticketNumber`. Clients need to refresh stored IDs for the new database and log in again. The new JWT uses the integer user ID as a decimal string in the `sub` claim.
 
 Use the .NET 10 SDK from global.json and a matching EF 10 tool. From backend, supply `ConnectionStrings__DefaultConnection` through the environment or use Development user secrets as described in the README. The migration role needs permission to create objects in the intended schema. Generate a reviewable script for deployment. The update command is for a configured local development database.
 
@@ -17,7 +17,7 @@ The host never migrates on startup. Use a restricted runtime role with read and 
 
 ## Backend 1 integration
 
-- Use GUIDs for users and transport records. Identity uses `Users` and the standard Identity role and claim tables. Create accounts using `UserManager<IdentityUser<Guid>>` and roles using `RoleManager<IdentityRole<Guid>>`. Link each student to one account through the unique `Students.UserId`. Assign the exact role `Admin` to authorized administrators. Registration, provisioning and schedule management remain with Backend 1.
+- Use positive integers for users and transport records. When setting foreign keys directly, save the referenced records to obtain their generated IDs first. Identity uses `Users` and the standard Identity role and claim tables. Create accounts using `UserManager<IdentityUser<int>>` and roles using `RoleManager<IdentityRole<int>>`. Link each student to one account through the unique `Students.UserId`. Assign the exact role `Admin` to authorized administrators. Registration, provisioning and schedule management remain with Backend 1.
 - Each village or city can have many stops. A university stop has a matching `UniversityId`. Supply a separate Route for each direction, with unique ordered RouteStops and nonnegative arrival offsets in minutes. Outbound passengers alight at the route university. Return passengers board there. Both selections use **route stop IDs**. Publish a new route for changes to an existing itinerary so manifests and tickets stay consistent.
 - Create a Scheduled trip with UTC departure, a route, an active bus, positive fare and capacity copied from the bus at scheduling. Start with zero occupied seats. A bus update leaves all trip snapshots intact. Deactivation closes sales on associated trips. Cancel the trip explicitly to refund passengers. Backend 1 can transition Scheduled trips to InProgress and Completed. Use the cancellation operation for service cancellation.
 - Accounts need an Identity password and security stamp. This MVP login does not issue tokens for accounts with two-factor authentication enabled. Supply `Jwt__SigningKey` as base64 of at least 32 cryptographically random bytes, or set `Jwt:SigningKey` in user secrets. Without a key login returns 503 and protected operations remain closed. Tokens expire in 30 minutes. Account lockout, security stamp and current roles are checked on authenticated requests.
@@ -54,7 +54,7 @@ Example response for an assigned staff member
 {
   "result": "Valid",
   "ticket": {
-    "ticketNumber": "10000000-0000-4000-8000-000000000011",
+    "ticketNumber": 11,
     "studentFullName": "Alice Saleh",
     "routeName": "Campus Express",
     "travelDirection": "Outbound",
@@ -68,15 +68,15 @@ Example response for an assigned staff member
 }
 ```
 
-The ticket number is the existing ticket GUID. The response shows the status after verification. The result is Valid, AlreadyUsed, Cancelled, WrongTrip or Invalid. Only Valid permits boarding. Unknown tokens and WrongTrip return a null ticket to protect passenger information. Unassigned staff receive 403. Populate Students.FullName and Routes.Name through Backend 1 and Buses.Name through bus management. Missing names remain null until populated.
+The ticket number is the generated ticket ID. The response shows the status after verification. The result is Valid, AlreadyUsed, Cancelled, WrongTrip or Invalid. Only Valid permits boarding. Unknown tokens and WrongTrip return a null ticket to protect passenger information. Unassigned staff receive 403. Populate Students.FullName and Routes.Name through Backend 1 and Buses.Name through bus management. Missing names remain null until populated.
 
 Example purchase with illustrative IDs
 
 ```json
 {
-  "tripId": "10000000-0000-4000-8000-000000000001",
-  "boardingRouteStopId": "20000000-0000-4000-8000-000000000001",
-  "alightingRouteStopId": "20000000-0000-4000-8000-000000000002",
+  "tripId": 1,
+  "boardingRouteStopId": 21,
+  "alightingRouteStopId": 22,
   "paymentMethod": "Mock",
   "idempotencyKey": "4d6eeba1-c202-4580-a9e6-477ee0c22826"
 }

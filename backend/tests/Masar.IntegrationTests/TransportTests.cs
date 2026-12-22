@@ -33,10 +33,10 @@ public sealed partial class TransportTests : IAsyncLifetime
 
     private readonly TestClock clock = new();
     private readonly string schema = $"masar_test_{Guid.NewGuid():N}";
-    private readonly Guid owner = Guid.NewGuid(), alice = Guid.NewGuid(), bob = Guid.NewGuid();
-    private readonly Guid first = Guid.NewGuid(), second = Guid.NewGuid(), third = Guid.NewGuid();
-    private readonly Guid boarding = Guid.NewGuid(), campus = Guid.NewGuid();
-    private readonly Guid busId = Guid.NewGuid();
+    private int owner, alice, bob;
+    private int first, second, third;
+    private int boarding, campus, busId;
+    private readonly Dictionary<int, string> userNames = [];
     private readonly string password = Convert.ToHexString(RandomNumberGenerator.GetBytes(20)) + "!x2A";
     private WebApplicationFactory<Program> factory = null!;
     private NpgsqlConnection connection = null!;
@@ -63,40 +63,56 @@ public sealed partial class TransportTests : IAsyncLifetime
 
         var university = new University { Name = "University" };
         var city = new City { Name = "Village" };
+        db.AddRange(university, city);
+        await db.SaveChangesAsync();
         var route = new Route { Name = "Campus Express", UniversityId = university.Id, Direction = Direction.Outbound };
-        db.AddRange(university, city, route);
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser<Guid>>>();
-        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
-        Assert.True((await roles.CreateAsync(new IdentityRole<Guid>("Admin") { Id = Guid.NewGuid() })).Succeeded);
-        foreach (var id in new[] { owner, alice, bob })
+        db.Routes.Add(route);
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser<int>>>();
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<int>>>();
+        Assert.True((await roles.CreateAsync(new IdentityRole<int>("Admin"))).Succeeded);
+        async Task<int> CreateUser(string name, bool admin = false)
         {
-            var user = new IdentityUser<Guid> { Id = id, UserName = id.ToString() };
+            var user = new IdentityUser<int> { UserName = name };
             Assert.True((await users.CreateAsync(user, password)).Succeeded);
-            if (id == owner)
+            Assert.True(user.Id > 0);
+            if (admin)
                 Assert.True((await users.AddToRoleAsync(user, "Admin")).Succeeded);
+            userNames.Add(user.Id, name);
+            return user.Id;
         }
+        owner = await CreateUser("owner", admin: true);
+        alice = await CreateUser("alice");
+        bob = await CreateUser("bob");
         foreach (var id in new[] { alice, bob })
             db.Students.Add(new Student { FullName = id == alice ? "Alice Saleh" : "Bob Ali", UserId = id, UniversityId = university.Id });
 
-        db.Buses.Add(new Bus { Name = "Bus One", Id = busId, OwnerId = owner, PlateNumber = "ABC", Capacity = 1 });
-        for (var i = 0; i < 6; i++)
+        var bus = new Bus { Name = "Bus One", OwnerId = owner, PlateNumber = "ABC", Capacity = 1 };
+        db.Buses.Add(bus);
+        var stops = Enumerable.Range(0, 6).Select(i => new Stop
         {
-            var stop = new Stop { Name = $"Stop {i}", CityId = city.Id, UniversityId = i == 5 ? university.Id : null };
-            db.AddRange(stop, new RouteStop
-            {
-                Id = i switch { 1 => boarding, 5 => campus, _ => Guid.NewGuid() },
-                RouteId = route.Id, StopId = stop.Id, StopOrder = i, ArrivalOffsetMinutes = i * 2
-            });
-        }
-        foreach (var id in new[] { first, second, third })
+            Name = $"Stop {i}", CityId = city.Id, UniversityId = i == 5 ? university.Id : null
+        }).ToArray();
+        db.Stops.AddRange(stops);
+        await db.SaveChangesAsync();
+        busId = bus.Id;
+
+        var routeStops = stops.Select((stop, i) => new RouteStop
         {
-            db.Trips.Add(new Trip
-            {
-                Id = id, BusId = busId, RouteId = route.Id, Capacity = id == first ? 1 : 2,
-                Fare = 7.50m, DepartureAt = clock.Now.AddHours(3)
-            });
-            db.TripStaff.Add(new TripStaff { UserId = owner, TripId = id });
-        }
+            RouteId = route.Id, StopId = stop.Id, StopOrder = i, ArrivalOffsetMinutes = i * 2
+        }).ToArray();
+        db.RouteStops.AddRange(routeStops);
+        var trips = new[] { 1, 2, 2 }.Select(capacity => new Trip
+        {
+            BusId = busId, RouteId = route.Id, Capacity = capacity,
+            Fare = 7.50m, DepartureAt = clock.Now.AddHours(3)
+        }).ToArray();
+        db.Trips.AddRange(trips);
+        await db.SaveChangesAsync();
+        boarding = routeStops[1].Id;
+        campus = routeStops[5].Id;
+        (first, second, third) = (trips[0].Id, trips[1].Id, trips[2].Id);
+
+        db.TripStaff.AddRange(trips.Select(trip => new TripStaff { UserId = owner, TripId = trip.Id }));
         await db.SaveChangesAsync();
     }
 
@@ -117,15 +133,15 @@ public sealed partial class TransportTests : IAsyncLifetime
         return await operation(scope.ServiceProvider.GetRequiredService<TService>());
     }
 
-    private PurchaseRequest Request(Guid trip, string key, PaymentMethod method = PaymentMethod.Mock) =>
+    private PurchaseRequest Request(int trip, string key, PaymentMethod method = PaymentMethod.Mock) =>
         new(trip, boarding, campus, method, key);
 
-    private Task<TicketView> Buy(Guid user, PurchaseRequest request) =>
+    private Task<TicketView> Buy(int user, PurchaseRequest request) =>
         Run<TicketService, TicketView>(s => s.Purchase(user, request, default));
 
-    private Task<TicketView> Cancel(Guid id) => Run<TicketService, TicketView>(s => s.Cancel(alice, id, default));
+    private Task<TicketView> Cancel(int id) => Run<TicketService, TicketView>(s => s.Cancel(alice, id, default));
 
-    private Task<ScanView> Scan(Guid tripId, string qr) =>
+    private Task<ScanView> Scan(int tripId, string qr) =>
         Run<TripOperations, ScanView>(s => s.Scan(owner, tripId, new ScanRequest(qr), default));
 
     private static async Task<string> Outcome(Task<TicketView> operation)

@@ -4,9 +4,9 @@ namespace Masar.Infrastructure;
 
 public sealed class MockPaymentProvider(bool decline) : IPaymentProvider
 {
-    public Task<bool> Charge(Guid paymentId, decimal amount, CancellationToken ct)
+    public Task<bool> Charge(decimal amount, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult(!decline && paymentId != Guid.Empty && amount > 0);
+        return Task.FromResult(!decline && amount > 0);
     }
 }

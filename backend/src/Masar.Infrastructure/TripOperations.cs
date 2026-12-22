@@ -7,13 +7,13 @@ namespace Masar.Infrastructure;
 
 public sealed class TripOperations(AppDbContext db, ITicketTokens tokens, TimeProvider clock)
 {
-    private async Task RequireAssignment(Guid staffId, Guid tripId, CancellationToken ct)
+    private async Task RequireAssignment(int staffId, int tripId, CancellationToken ct)
     {
         if (!await db.TripStaff.AnyAsync(s => s.TripId == tripId && s.UserId == staffId, ct))
             throw new RuleException("AssignmentRequired", ErrorKind.Forbidden);
     }
 
-    public async Task<ScanView> Scan(Guid staffId, Guid tripId, ScanRequest request, CancellationToken ct)
+    public async Task<ScanView> Scan(int staffId, int tripId, ScanRequest request, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var trip = await db.LockTrip(tripId, ct);
@@ -49,7 +49,7 @@ public sealed class TripOperations(AppDbContext db, ITicketTokens tokens, TimePr
         return new ScanView(result, details);
     }
 
-    public async Task<List<ManifestStop>> Manifest(Guid staffId, Guid tripId, CancellationToken ct)
+    public async Task<List<ManifestStop>> Manifest(int staffId, int tripId, CancellationToken ct)
     {
         await RequireAssignment(staffId, tripId, ct);
         var trip = await db.Trips.Where(t => t.Id == tripId)

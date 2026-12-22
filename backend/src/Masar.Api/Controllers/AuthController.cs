@@ -20,7 +20,7 @@ public sealed class AuthController(AccessTokens tokens) : ControllerBase
     {
         if (!tokens.Enabled)
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
-        var signIn = HttpContext.RequestServices.GetRequiredService<SignInManager<IdentityUser<Guid>>>();
+        var signIn = HttpContext.RequestServices.GetRequiredService<SignInManager<IdentityUser<int>>>();
         var user = await signIn.UserManager.FindByNameAsync(request.UserName);
         if (user?.SecurityStamp == null || user.TwoFactorEnabled)
             return Unauthorized();

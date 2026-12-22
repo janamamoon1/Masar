@@ -2,7 +2,7 @@ using Masar.Domain;
 
 namespace Masar.Application;
 
-public sealed record PurchaseRequest(Guid TripId, Guid BoardingRouteStopId, Guid AlightingRouteStopId,
+public sealed record PurchaseRequest(int TripId, int BoardingRouteStopId, int AlightingRouteStopId,
     PaymentMethod PaymentMethod, string IdempotencyKey)
 {
     public void Validate()
@@ -20,21 +20,21 @@ public sealed record PurchaseRequest(Guid TripId, Guid BoardingRouteStopId, Guid
     }
 }
 
-public sealed record TicketView(Guid Id, Guid TripId, Guid BoardingRouteStopId, Guid AlightingRouteStopId,
-    Guid PaymentId, decimal Fare, TicketStatus Status, DateTimeOffset IssuedAt,
+public sealed record TicketView(int Id, int TripId, int BoardingRouteStopId, int AlightingRouteStopId,
+    int PaymentId, decimal Fare, TicketStatus Status, DateTimeOffset IssuedAt,
     DateTimeOffset? UsedAt, DateTimeOffset? CancelledAt, string? QrToken)
 {
     public override string ToString() => $"Ticket {Id} ({Status})";
 }
 
-public sealed record PaymentView(Guid Id, Guid TripId, Guid? TicketId, PaymentMethod Method, decimal Amount,
+public sealed record PaymentView(int Id, int TripId, int? TicketId, PaymentMethod Method, decimal Amount,
     PaymentStatus Status, DateTimeOffset CreatedAt, DateTimeOffset? RefundedAt, string? FailureCode);
 
 public sealed record CancelTripRequest(string Reason);
 
 public interface IPaymentProvider
 {
-    Task<bool> Charge(Guid paymentId, decimal amount, CancellationToken ct);
+    Task<bool> Charge(decimal amount, CancellationToken ct);
 }
 
 public interface ITicketTokens
@@ -44,7 +44,7 @@ public interface ITicketTokens
     string Hash(string token);
 }
 
-public sealed record StopChoice(Guid Id, int Order, int OffsetMinutes, Guid? UniversityId);
+public sealed record StopChoice(int Id, int Order, int OffsetMinutes, int? UniversityId);
 
 public static class TicketPolicy
 {
@@ -57,7 +57,7 @@ public static class TicketPolicy
     }
 
     public static void ValidateStops(IReadOnlyCollection<StopChoice> routeStops, PurchaseRequest request,
-        Direction direction, Guid universityId)
+        Direction direction, int universityId)
     {
         var boarding = routeStops.SingleOrDefault(s => s.Id == request.BoardingRouteStopId);
         var alighting = routeStops.SingleOrDefault(s => s.Id == request.AlightingRouteStopId);

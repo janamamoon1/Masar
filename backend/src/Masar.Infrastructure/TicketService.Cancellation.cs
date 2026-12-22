@@ -7,11 +7,11 @@ namespace Masar.Infrastructure;
 
 public sealed partial class TicketService
 {
-    public async Task<TicketView> Cancel(Guid userId, Guid id, CancellationToken ct)
+    public async Task<TicketView> Cancel(int userId, int id, CancellationToken ct)
     {
         var studentId = await wallets.StudentId(userId, ct);
         var tripId = await db.Tickets.Where(t => t.Id == id && t.StudentId == studentId)
-            .Select(t => (Guid?)t.TripId).SingleOrDefaultAsync(ct)
+            .Select(t => (int?)t.TripId).SingleOrDefaultAsync(ct)
             ?? throw new RuleException("TicketNotFound", ErrorKind.Missing);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -30,7 +30,7 @@ public sealed partial class TicketService
         return View(ticket);
     }
 
-    public async Task CancelTrip(Guid actor, Guid tripId, CancelTripRequest request, CancellationToken ct)
+    public async Task CancelTrip(int actor, int tripId, CancelTripRequest request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Length > 500)
             throw new RuleException("InvalidReason", ErrorKind.Invalid);
@@ -59,7 +59,7 @@ public sealed partial class TicketService
         await tx.CommitAsync(ct);
     }
 
-    private void CancelAndRefund(Guid actor, Trip trip, Ticket ticket, Wallet wallet, DateTimeOffset now)
+    private void CancelAndRefund(int actor, Trip trip, Ticket ticket, Wallet wallet, DateTimeOffset now)
     {
         if (ticket.Payment.Status != PaymentStatus.Succeeded)
             throw new RuleException("PaymentNotRefundable");

@@ -2,7 +2,7 @@
 
 MASAR MVP v2 sells scheduled university bus tickets through one controller-based ASP.NET Core API. The legacy taxi matching description in the root README predates this model. See the [Backend 2 integration guide](TICKETING.md) and [glossary](GLOSSARY.md). Public liveness and Development documentation can start without a database or credentials.
 
-The [ticketing guide](TICKETING.md) covers the confirmed 30-minute student cancellation policy, online single-use QR verification without time limits, the staff scan response and the required follow-up migration. Existing installations should populate student, route and bus names after migration.
+The [ticketing guide](TICKETING.md) covers the confirmed 30-minute student cancellation policy, online single-use QR verification without time limits, the staff scan response and the InitialCreate baseline. Use a fresh database for the integer-ID schema. Keep any existing UUID-based developer database separate.
 
 The [Arabic Backend 2 study guide](BACKEND2-GUIDE-AR.md) walks through the source files, Scalar scenarios, and integration with Backend 1.
 

@@ -11,15 +11,15 @@ public sealed class FleetService(AppDbContext db, TimeProvider clock)
     public Task<List<Bus>> List(CancellationToken ct) =>
         db.Buses.AsNoTracking().OrderBy(b => b.PlateNumber).ToListAsync(ct);
 
-    public async Task<Bus> Details(Guid id, CancellationToken ct) =>
+    public async Task<Bus> Details(int id, CancellationToken ct) =>
         await db.Buses.AsNoTracking().SingleOrDefaultAsync(b => b.Id == id, ct)
         ?? throw new RuleException("BusNotFound", ErrorKind.Missing);
 
-    private async Task<Bus> LockBus(Guid id, CancellationToken ct) =>
+    private async Task<Bus> LockBus(int id, CancellationToken ct) =>
         await db.Buses.FromSql($"SELECT * FROM \"Buses\" WHERE \"Id\" = {id} FOR NO KEY UPDATE")
             .SingleOrDefaultAsync(ct) ?? throw new RuleException("BusNotFound", ErrorKind.Missing);
 
-    public async Task<Bus> Save(Guid actor, Guid? id, BusRequest request, CancellationToken ct)
+    public async Task<Bus> Save(int actor, int? id, BusRequest request, CancellationToken ct)
     {
         var plate = request.ValidatePlate();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -27,7 +27,7 @@ public sealed class FleetService(AppDbContext db, TimeProvider clock)
             throw new RuleException("UnknownOwner", ErrorKind.Invalid);
 
         Bus bus;
-        if (id is Guid busId)
+        if (id is int busId)
         {
             bus = await LockBus(busId, ct);
             if (bus.OwnerId != request.OwnerId)
@@ -48,7 +48,8 @@ public sealed class FleetService(AppDbContext db, TimeProvider clock)
         if (!string.IsNullOrWhiteSpace(request.Name))
             bus.Name = request.Name.Trim();
         bus.IsActive = request.IsActive;
-        db.Audit(actor, id.HasValue ? "BusUpdated" : "BusCreated", bus.Id, clock.GetUtcNow(), bus.OwnerId);
+        if (id.HasValue)
+            db.Audit(actor, "BusUpdated", bus.Id, clock.GetUtcNow(), bus.OwnerId);
         try
         {
             await db.SaveChangesAsync(ct);
@@ -58,17 +59,22 @@ public sealed class FleetService(AppDbContext db, TimeProvider clock)
         {
             throw new RuleException("PlateAlreadyRegistered");
         }
+        if (!id.HasValue)
+        {
+            db.Audit(actor, "BusCreated", bus.Id, clock.GetUtcNow(), bus.OwnerId);
+            await db.SaveChangesAsync(ct);
+        }
         await tx.CommitAsync(ct);
         return bus;
     }
 
-    public async Task<List<Guid>> Members(Guid id, CancellationToken ct)
+    public async Task<List<int>> Members(int id, CancellationToken ct)
     {
         await Details(id, ct);
         return await db.BusMembers.Where(m => m.BusId == id).Select(m => m.UserId).Order().ToListAsync(ct);
     }
 
-    public async Task ChangeMember(Guid actor, Guid id, Guid userId, bool add, CancellationToken ct)
+    public async Task ChangeMember(int actor, int id, int userId, bool add, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var bus = await LockBus(id, ct);
@@ -93,7 +99,7 @@ public sealed class FleetService(AppDbContext db, TimeProvider clock)
         await tx.CommitAsync(ct);
     }
 
-    private async Task EnsureUnassigned(Guid busId, Guid userId, CancellationToken ct)
+    private async Task EnsureUnassigned(int busId, int userId, CancellationToken ct)
     {
         var active = db.Trips.Where(t => t.BusId == busId &&
             (t.Status == TripStatus.Scheduled || t.Status == TripStatus.InProgress));
@@ -101,21 +107,21 @@ public sealed class FleetService(AppDbContext db, TimeProvider clock)
             throw new RuleException("RemoveActiveAssignmentsFirst");
     }
 
-    public async Task<List<Guid>> Staff(Guid tripId, CancellationToken ct)
+    public async Task<List<int>> Staff(int tripId, CancellationToken ct)
     {
         if (!await db.Trips.AnyAsync(t => t.Id == tripId, ct))
             throw new RuleException("TripNotFound", ErrorKind.Missing);
         return await db.TripStaff.Where(s => s.TripId == tripId).Select(s => s.UserId).Order().ToListAsync(ct);
     }
 
-    public async Task ReplaceStaff(Guid actor, Guid tripId, StaffRequest request, CancellationToken ct)
+    public async Task ReplaceStaff(int actor, int tripId, StaffRequest request, CancellationToken ct)
     {
         var users = request.UserIds.ToHashSet();
         if (users.Count != request.UserIds.Length)
             throw new RuleException("DuplicateAssignment", ErrorKind.Invalid);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var busId = await db.Trips.Where(t => t.Id == tripId).Select(t => (Guid?)t.BusId).SingleOrDefaultAsync(ct)
+        var busId = await db.Trips.Where(t => t.Id == tripId).Select(t => (int?)t.BusId).SingleOrDefaultAsync(ct)
             ?? throw new RuleException("TripNotFound", ErrorKind.Missing);
         var bus = await LockBus(busId, ct);
         var trip = await db.LockTrip(tripId, ct);
@@ -141,7 +147,7 @@ public sealed class FleetService(AppDbContext db, TimeProvider clock)
         await tx.CommitAsync(ct);
     }
 
-    public Task<List<Assignment>> Assignments(Guid userId, CancellationToken ct) =>
+    public Task<List<Assignment>> Assignments(int userId, CancellationToken ct) =>
         db.Trips.Where(t => db.TripStaff.Any(s => s.TripId == t.Id && s.UserId == userId))
             .OrderBy(t => t.DepartureAt)
             .Select(t => new Assignment(t.Id, t.BusId, t.RouteId, t.DepartureAt, t.Status)).ToListAsync(ct);

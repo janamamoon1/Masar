@@ -9,11 +9,11 @@ public sealed class RuleException(string code, ErrorKind kind = ErrorKind.Confli
     public ErrorKind Kind { get; } = kind;
 }
 
-public sealed record BusRequest(Guid OwnerId, string PlateNumber, int Capacity, bool IsActive = true, string? Name = null)
+public sealed record BusRequest(int OwnerId, string PlateNumber, int Capacity, bool IsActive = true, string? Name = null)
 {
     public string ValidatePlate()
     {
-        if (Capacity <= 0 || OwnerId == Guid.Empty)
+        if (Capacity <= 0 || OwnerId <= 0)
             throw new RuleException("InvalidBus", ErrorKind.Invalid);
 
         var plate = PlateNumber?.Trim().ToUpperInvariant();
@@ -24,6 +24,6 @@ public sealed record BusRequest(Guid OwnerId, string PlateNumber, int Capacity, 
     }
 }
 
-public sealed record AddMember(Guid UserId);
-public sealed record StaffRequest(Guid[] UserIds);
-public sealed record Assignment(Guid TripId, Guid BusId, Guid RouteId, DateTimeOffset DepartureAt, TripStatus Status);
+public sealed record AddMember(int UserId);
+public sealed record StaffRequest(int[] UserIds);
+public sealed record Assignment(int TripId, int BusId, int RouteId, DateTimeOffset DepartureAt, TripStatus Status);

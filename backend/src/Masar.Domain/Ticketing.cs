@@ -8,10 +8,10 @@ public enum ScanResult { Valid, AlreadyUsed, Invalid, WrongTrip, Cancelled }
 
 public sealed class Payment : Entity
 {
-    public required Guid StudentId { get; init; }
-    public required Guid TripId { get; init; }
-    public required Guid BoardingRouteStopId { get; init; }
-    public required Guid AlightingRouteStopId { get; init; }
+    public required int StudentId { get; init; }
+    public required int TripId { get; init; }
+    public required int BoardingRouteStopId { get; init; }
+    public required int AlightingRouteStopId { get; init; }
     public required string IdempotencyKey { get; init; }
     public required PaymentMethod Method { get; init; }
     public required decimal Amount { get; init; }
@@ -24,12 +24,12 @@ public sealed class Payment : Entity
 
 public sealed class Ticket : Entity
 {
-    public required Guid StudentId { get; init; }
-    public required Guid TripId { get; init; }
-    public required Guid BoardingRouteStopId { get; init; }
-    public required Guid AlightingRouteStopId { get; init; }
-    public required Guid PaymentId { get; init; }
-    public Payment Payment { get; private set; } = null!;
+    public required int StudentId { get; init; }
+    public required int TripId { get; init; }
+    public required int BoardingRouteStopId { get; init; }
+    public required int AlightingRouteStopId { get; init; }
+    public int PaymentId { get; private set; }
+    public required Payment Payment { get; init; }
     public required decimal Fare { get; init; }
     public required DateTimeOffset IssuedAt { get; init; }
     public required string TokenHash { get; init; }
@@ -68,7 +68,7 @@ public sealed class Ticket : Entity
 
 public sealed class Wallet
 {
-    public required Guid StudentId { get; init; }
+    public required int StudentId { get; init; }
     public decimal Balance { get; private set; }
 
     public WalletTransaction? TryPurchase(Payment payment)
@@ -96,15 +96,16 @@ public sealed class Wallet
     private WalletTransaction Entry(Payment payment, TransactionKind kind, DateTimeOffset now) =>
         new()
         {
-            StudentId = StudentId, PaymentId = payment.Id, Amount = payment.Amount, Kind = kind,
+            StudentId = StudentId, Payment = payment, Amount = payment.Amount, Kind = kind,
             CreatedAt = now, BalanceAfter = Balance
         };
 }
 
 public sealed class WalletTransaction : Entity
 {
-    public required Guid StudentId { get; init; }
-    public required Guid PaymentId { get; init; }
+    public required int StudentId { get; init; }
+    public int PaymentId { get; init; }
+    internal Payment Payment { get; init; } = null!;
     public required TransactionKind Kind { get; init; }
     public required decimal Amount { get; init; }
     public required decimal BalanceAfter { get; init; }
@@ -113,9 +114,9 @@ public sealed class WalletTransaction : Entity
 
 public sealed class TicketScan : Entity
 {
-    public Guid? TicketId { get; init; }
-    public required Guid TripId { get; init; }
-    public required Guid StaffId { get; init; }
+    public int? TicketId { get; init; }
+    public required int TripId { get; init; }
+    public required int StaffId { get; init; }
     public required ScanResult Result { get; init; }
     public required DateTimeOffset ScannedAt { get; init; }
 }
@@ -128,9 +129,9 @@ public sealed class SystemSettings
 
 public sealed class AuditLog : Entity
 {
-    public required Guid ActorId { get; init; }
+    public required int ActorId { get; init; }
     public required string Action { get; init; }
-    public required Guid ResourceId { get; init; }
-    public Guid? SubjectUserId { get; init; }
+    public required int ResourceId { get; init; }
+    public int? SubjectUserId { get; init; }
     public required DateTimeOffset CreatedAt { get; init; }
 }

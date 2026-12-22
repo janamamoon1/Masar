@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Masar.Infrastructure.Persistence;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
-    : IdentityDbContext<IdentityUser<Guid>, IdentityRole<Guid>, Guid>(options)
+    : IdentityDbContext<IdentityUser<int>, IdentityRole<int>, int>(options)
 {
     public DbSet<Student> Students => Set<Student>();
     public DbSet<University> Universities => Set<University>();
@@ -36,7 +36,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
-        model.Entity<IdentityUser<Guid>>().ToTable("Users");
+        model.UseIdentityByDefaultColumns();
+        model.Entity<IdentityUser<int>>().ToTable("Users");
         model.ConfigureTransport();
         model.ConfigureTicketing();
 

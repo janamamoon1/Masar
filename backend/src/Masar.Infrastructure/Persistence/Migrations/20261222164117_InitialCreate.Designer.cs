@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Masar.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261220142702_UniversityTicketing")]
-    partial class UniversityTicketing
+    [Migration("20261222164117_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -27,25 +27,27 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.AuditLog", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Action")
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<Guid>("ActorId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("ActorId")
+                        .HasColumnType("integer");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("ResourceId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("ResourceId")
+                        .HasColumnType("integer");
 
-                    b.Property<Guid?>("SubjectUserId")
-                        .HasColumnType("uuid");
+                    b.Property<int?>("SubjectUserId")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -60,9 +62,11 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.Bus", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<int>("Capacity")
                         .HasColumnType("integer");
@@ -70,8 +74,11 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
-                    b.Property<Guid>("OwnerId")
-                        .HasColumnType("uuid");
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<int>("OwnerId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("PlateNumber")
                         .IsRequired()
@@ -93,11 +100,11 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.BusMember", b =>
                 {
-                    b.Property<Guid>("BusId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("BusId")
+                        .HasColumnType("integer");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
 
                     b.HasKey("BusId", "UserId");
 
@@ -108,9 +115,11 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.City", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -123,19 +132,21 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.Payment", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
 
-                    b.Property<Guid>("AlightingRouteStopId")
-                        .HasColumnType("uuid");
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AlightingRouteStopId")
+                        .HasColumnType("integer");
 
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<Guid>("BoardingRouteStopId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("BoardingRouteStopId")
+                        .HasColumnType("integer");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -161,11 +172,11 @@ namespace Masar.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
-                    b.Property<Guid>("StudentId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("StudentId")
+                        .HasColumnType("integer");
 
-                    b.Property<Guid>("TripId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("TripId")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -188,17 +199,22 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.Route", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Direction")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
-                    b.Property<Guid>("UniversityId")
-                        .HasColumnType("uuid");
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<int>("UniversityId")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -209,18 +225,20 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.RouteStop", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<int>("ArrivalOffsetMinutes")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("RouteId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("RouteId")
+                        .HasColumnType("integer");
 
-                    b.Property<Guid>("StopId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("StopId")
+                        .HasColumnType("integer");
 
                     b.Property<int>("StopOrder")
                         .HasColumnType("integer");
@@ -240,19 +258,21 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.Stop", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
 
-                    b.Property<Guid>("CityId")
-                        .HasColumnType("uuid");
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CityId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<Guid?>("UniversityId")
-                        .HasColumnType("uuid");
+                    b.Property<int?>("UniversityId")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -265,15 +285,20 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.Student", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
 
-                    b.Property<Guid>("UniversityId")
-                        .HasColumnType("uuid");
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
+                    b.Property<string>("FullName")
+                        .HasColumnType("text");
+
+                    b.Property<int>("UniversityId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -293,44 +318,34 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<int>("CancellationWindowMinutes")
                         .HasColumnType("integer");
 
-                    b.Property<int>("MinimumMinutesBeforeDeparture")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("MinutesAfterBoarding")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("MinutesBeforeBoarding")
-                        .HasColumnType("integer");
-
                     b.HasKey("Id");
 
                     b.ToTable("SystemSettings", t =>
                         {
-                            t.HasCheckConstraint("CK_Settings", "\"Id\" = 1 AND \"CancellationWindowMinutes\" >= 0 AND \"MinimumMinutesBeforeDeparture\" >= 0\nAND \"MinutesBeforeBoarding\" >= 0 AND \"MinutesAfterBoarding\" >= 0");
+                            t.HasCheckConstraint("CK_Settings", "\"Id\" = 1 AND \"CancellationWindowMinutes\" >= 0");
                         });
 
                     b.HasData(
                         new
                         {
                             Id = 1,
-                            CancellationWindowMinutes = 30,
-                            MinimumMinutesBeforeDeparture = 0,
-                            MinutesAfterBoarding = 30,
-                            MinutesBeforeBoarding = 30
+                            CancellationWindowMinutes = 30
                         });
                 });
 
             modelBuilder.Entity("Masar.Domain.Ticket", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
 
-                    b.Property<Guid>("AlightingRouteStopId")
-                        .HasColumnType("uuid");
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<Guid>("BoardingRouteStopId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("AlightingRouteStopId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BoardingRouteStopId")
+                        .HasColumnType("integer");
 
                     b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("timestamp with time zone");
@@ -342,8 +357,8 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("IssuedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("PaymentId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("PaymentId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("ProtectedToken")
                         .IsRequired()
@@ -354,23 +369,17 @@ namespace Masar.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
-                    b.Property<Guid>("StudentId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("StudentId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<Guid>("TripId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("TripId")
+                        .HasColumnType("integer");
 
                     b.Property<DateTimeOffset?>("UsedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset>("ValidFrom")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset>("ValidUntil")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
@@ -393,7 +402,7 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Tickets", t =>
                         {
-                            t.HasCheckConstraint("CK_Ticket", "\"BoardingRouteStopId\" <> \"AlightingRouteStopId\" AND \"Fare\" > 0 AND \"ValidFrom\" <= \"ValidUntil\"");
+                            t.HasCheckConstraint("CK_Ticket", "\"BoardingRouteStopId\" <> \"AlightingRouteStopId\" AND \"Fare\" > 0");
 
                             t.HasCheckConstraint("CK_Ticket_Status", "(\"Status\" = 'Issued' AND \"UsedAt\" IS NULL AND \"CancelledAt\" IS NULL)\nOR (\"Status\" = 'Used' AND \"UsedAt\" IS NOT NULL AND \"CancelledAt\" IS NULL)\nOR (\"Status\" = 'Cancelled' AND \"UsedAt\" IS NULL AND \"CancelledAt\" IS NOT NULL)");
                         });
@@ -401,9 +410,11 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.TicketScan", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Result")
                         .IsRequired()
@@ -413,14 +424,14 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("ScannedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("StaffId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("StaffId")
+                        .HasColumnType("integer");
 
-                    b.Property<Guid?>("TicketId")
-                        .HasColumnType("uuid");
+                    b.Property<int?>("TicketId")
+                        .HasColumnType("integer");
 
-                    b.Property<Guid>("TripId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("TripId")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -442,12 +453,14 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.Trip", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
 
-                    b.Property<Guid>("BusId")
-                        .HasColumnType("uuid");
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BusId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("CancellationReason")
                         .HasColumnType("text");
@@ -468,8 +481,8 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<int>("OccupiedSeats")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("RouteId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("RouteId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -492,11 +505,11 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.TripStaff", b =>
                 {
-                    b.Property<Guid>("TripId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("TripId")
+                        .HasColumnType("integer");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
 
                     b.HasKey("TripId", "UserId");
 
@@ -507,9 +520,11 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.University", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -522,8 +537,8 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.Wallet", b =>
                 {
-                    b.Property<Guid>("StudentId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("StudentId")
+                        .HasColumnType("integer");
 
                     b.Property<decimal>("Balance")
                         .HasPrecision(18, 2)
@@ -539,9 +554,11 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.WalletTransaction", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
@@ -559,11 +576,11 @@ namespace Masar.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
-                    b.Property<Guid>("PaymentId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("PaymentId")
+                        .HasColumnType("integer");
 
-                    b.Property<Guid>("StudentId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("StudentId")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -578,11 +595,13 @@ namespace Masar.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<int>", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -605,7 +624,7 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetRoles", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<int>", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -619,8 +638,8 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<string>("ClaimValue")
                         .HasColumnType("text");
 
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("RoleId")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -629,11 +648,13 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetRoleClaims", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUser<int>", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
@@ -694,7 +715,7 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<int>", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -708,8 +729,8 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<string>("ClaimValue")
                         .HasColumnType("text");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -718,7 +739,7 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserClaims", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<int>", b =>
                 {
                     b.Property<string>("LoginProvider")
                         .HasColumnType("text");
@@ -729,8 +750,8 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<string>("ProviderDisplayName")
                         .HasColumnType("text");
 
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
 
                     b.HasKey("LoginProvider", "ProviderKey");
 
@@ -739,13 +760,13 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserLogins", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<int>", b =>
                 {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
 
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("RoleId")
+                        .HasColumnType("integer");
 
                     b.HasKey("UserId", "RoleId");
 
@@ -754,10 +775,10 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserRoles", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<int>", b =>
                 {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("LoginProvider")
                         .HasColumnType("text");
@@ -775,13 +796,13 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.AuditLog", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
                         .WithMany()
                         .HasForeignKey("ActorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
                         .WithMany()
                         .HasForeignKey("SubjectUserId")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -789,7 +810,7 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.Bus", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -804,7 +825,7 @@ namespace Masar.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -886,7 +907,7 @@ namespace Masar.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
                         .WithOne()
                         .HasForeignKey("Masar.Domain.Student", "UserId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -930,7 +951,7 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.TicketScan", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
                         .WithMany()
                         .HasForeignKey("StaffId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -975,7 +996,7 @@ namespace Masar.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -993,7 +1014,7 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.WalletTransaction", b =>
                 {
-                    b.HasOne("Masar.Domain.Payment", null)
+                    b.HasOne("Masar.Domain.Payment", "Payment")
                         .WithMany()
                         .HasForeignKey("PaymentId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1004,53 +1025,55 @@ namespace Masar.Infrastructure.Persistence.Migrations
                         .HasForeignKey("StudentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Payment");
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<int>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<int>", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<int>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<int>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<int>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<int>", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<int>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)

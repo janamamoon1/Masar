@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -40,17 +41,17 @@ public sealed class AccessTokens(IConfiguration config)
         ClockSkew = TimeSpan.Zero, ValidAlgorithms = [SecurityAlgorithms.HmacSha256]
     };
 
-    internal static string Stamp(IdentityUser<Guid> user) =>
+    internal static string Stamp(IdentityUser<int> user) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(user.SecurityStamp!)));
 
-    public AccessToken Issue(IdentityUser<Guid> user)
+    public AccessToken Issue(IdentityUser<int> user)
     {
         var expiry = DateTimeOffset.UtcNow.AddMinutes(30);
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = Issuer, Audience = Audience, Expires = expiry.UtcDateTime,
             SigningCredentials = new SigningCredentials(key!, SecurityAlgorithms.HmacSha256),
-            Claims = new Dictionary<string, object> { ["sub"] = user.Id.ToString(), ["stamp"] = Stamp(user) }
+            Claims = new Dictionary<string, object> { ["sub"] = user.Id.ToString(CultureInfo.InvariantCulture), ["stamp"] = Stamp(user) }
         });
         return new AccessToken(token, expiry);
     }
@@ -60,8 +61,8 @@ internal static class Authentication
 {
     internal static void AddMasarIdentity(this IServiceCollection services)
     {
-        services.AddIdentityCore<IdentityUser<Guid>>()
-            .AddRoles<IdentityRole<Guid>>()
+        services.AddIdentityCore<IdentityUser<int>>()
+            .AddRoles<IdentityRole<int>>()
             .AddEntityFrameworkStores<AppDbContext>()
             .AddSignInManager();
         services.AddSingleton<AccessTokens>();
@@ -80,13 +81,13 @@ internal static class Authentication
     private static async Task ValidateUser(TokenValidatedContext context)
     {
         var subject = context.Principal?.FindFirstValue("sub");
-        if (!Guid.TryParse(subject, out var id))
+        if (!int.TryParse(subject, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
         {
             context.Fail("Invalid subject");
             return;
         }
-        var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<IdentityUser<Guid>>>();
-        var user = await users.FindByIdAsync(id.ToString());
+        var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<IdentityUser<int>>>();
+        var user = await users.FindByIdAsync(id.ToString(CultureInfo.InvariantCulture));
         if (user?.SecurityStamp == null || await users.IsLockedOutAsync(user) ||
             context.Principal!.FindFirstValue("stamp") != AccessTokens.Stamp(user))
         {
@@ -96,7 +97,7 @@ internal static class Authentication
 
         // Rebuild authorization from current Identity roles so removals take effect immediately.
         var identity = new ClaimsIdentity(JwtBearerDefaults.AuthenticationScheme);
-        identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, id.ToString()));
+        identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, id.ToString(CultureInfo.InvariantCulture)));
         foreach (var role in await users.GetRolesAsync(user))
             identity.AddClaim(new Claim(ClaimTypes.Role, role));
         context.Principal = new ClaimsPrincipal(identity);
