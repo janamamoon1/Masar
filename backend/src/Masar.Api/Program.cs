@@ -17,7 +17,8 @@ builder.Services.AddControllers().AddJsonOptions(options =>
 builder.Services.AddApiDocumentation();
 
 var checkDatabase = args is ["--check-database"];
-if (checkDatabase)
+var bootstrapAdmin = args is ["--provision-admin"];
+if (checkDatabase || bootstrapAdmin)
 {
     builder.Logging.ClearProviders();
 }
@@ -26,6 +27,30 @@ await using var app = builder.Build();
 if (checkDatabase)
 {
     Environment.ExitCode = await DatabaseConnectionCheck.RunAsync(app);
+    return;
+}
+
+if (bootstrapAdmin)
+{
+    try
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var config = app.Configuration;
+        await scope.ServiceProvider.GetRequiredService<UserService>().BootstrapAdministrator(
+            config["BootstrapAdmin:Email"], config["BootstrapAdmin:PhoneNumber"], config["BootstrapAdmin:Password"],
+            app.Lifetime.ApplicationStopping);
+        Console.WriteLine("Initial administrator provisioned.");
+    }
+    catch (RuleException error)
+    {
+        Console.Error.WriteLine(error.Message);
+        Environment.ExitCode = 1;
+    }
+    catch (Exception)
+    {
+        Console.Error.WriteLine("Administrator provisioning failed. Check database configuration and migrations.");
+        Environment.ExitCode = 1;
+    }
     return;
 }
 

@@ -19,6 +19,8 @@ public static class DependencyInjection
         services.AddScoped<TripSchedulingService>();
         services.AddScoped<TicketService>();
         services.AddScoped<WalletService>();
+        services.AddScoped<UserService>();
+        services.AddScoped<AdministrationService>();
         services.AddScoped<TripOperations>();
         return services.AddDbContext<AppDbContext>(options =>
         {

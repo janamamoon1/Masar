@@ -234,3 +234,10 @@ dotnet test Masar.sln --filter "FullyQualifiedName~TransportTests|FullyQualified
 The existing fixture uses a unique disposable PostgreSQL schema per test, including migration
 and concurrency checks. The `SchedulingQueryTests` additionally compile real Npgsql queries
 without connecting to a database. Run the complete suite for regressions.
+
+## Users and administration (Backend 1 — Group 3)
+
+See [Users and administration API contracts](USERS-ADMINISTRATION.md) for
+atomic student registration, self-service profiles, admin user provisioning,
+activation and role management, initial Admin bootstrap, paginated operational
+reads, dashboard, settings inspection, additive migration and test instructions.

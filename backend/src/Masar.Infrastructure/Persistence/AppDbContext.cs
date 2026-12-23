@@ -37,7 +37,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     {
         base.OnModelCreating(model);
         model.UseIdentityByDefaultColumns();
-        model.Entity<IdentityUser<int>>().ToTable("Users");
+        var user = model.Entity<IdentityUser<int>>();
+        user.ToTable("Users");
+        user.Property<bool>("IsActive").HasDefaultValue(true);
+        user.HasIndex(u => u.NormalizedEmail).IsUnique();
         model.ConfigureTransport();
         model.ConfigureTicketing();
 
