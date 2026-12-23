@@ -15,10 +15,6 @@ public sealed class FleetService(AppDbContext db, TimeProvider clock)
         await db.Buses.AsNoTracking().SingleOrDefaultAsync(b => b.Id == id, ct)
         ?? throw new RuleException("BusNotFound", ErrorKind.Missing);
 
-    private async Task<Bus> LockBus(int id, CancellationToken ct) =>
-        await db.Buses.FromSql($"SELECT * FROM \"Buses\" WHERE \"Id\" = {id} FOR NO KEY UPDATE")
-            .SingleOrDefaultAsync(ct) ?? throw new RuleException("BusNotFound", ErrorKind.Missing);
-
     public async Task<Bus> Save(int actor, int? id, BusRequest request, CancellationToken ct)
     {
         var plate = request.ValidatePlate();
@@ -29,7 +25,7 @@ public sealed class FleetService(AppDbContext db, TimeProvider clock)
         Bus bus;
         if (id is int busId)
         {
-            bus = await LockBus(busId, ct);
+            bus = await db.LockBus(busId, ct);
             if (bus.OwnerId != request.OwnerId)
             {
                 await EnsureUnassigned(busId, bus.OwnerId, ct);
@@ -77,7 +73,7 @@ public sealed class FleetService(AppDbContext db, TimeProvider clock)
     public async Task ChangeMember(int actor, int id, int userId, bool add, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var bus = await LockBus(id, ct);
+        var bus = await db.LockBus(id, ct);
         var member = await db.BusMembers.FindAsync([id, userId], ct);
         if (add)
         {
@@ -123,7 +119,7 @@ public sealed class FleetService(AppDbContext db, TimeProvider clock)
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var busId = await db.Trips.Where(t => t.Id == tripId).Select(t => (int?)t.BusId).SingleOrDefaultAsync(ct)
             ?? throw new RuleException("TripNotFound", ErrorKind.Missing);
-        var bus = await LockBus(busId, ct);
+        var bus = await db.LockBus(busId, ct);
         var trip = await db.LockTrip(tripId, ct);
         if (trip.BusId != bus.Id || trip.Status is TripStatus.Cancelled or TripStatus.Completed)
             throw new RuleException("AssignmentClosed");

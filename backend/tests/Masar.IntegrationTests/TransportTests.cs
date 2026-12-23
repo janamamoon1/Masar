@@ -86,7 +86,7 @@ public sealed partial class TransportTests : IAsyncLifetime
         foreach (var id in new[] { alice, bob })
             db.Students.Add(new Student { FullName = id == alice ? "Alice Saleh" : "Bob Ali", UserId = id, UniversityId = university.Id });
 
-        var bus = new Bus { Name = "Bus One", OwnerId = owner, PlateNumber = "ABC", Capacity = 1 };
+        var bus = new Bus { Name = "Bus One", OwnerId = owner, PlateNumber = "ABC", Capacity = 2 };
         db.Buses.Add(bus);
         var stops = Enumerable.Range(0, 6).Select(i => new Stop
         {
@@ -101,10 +101,11 @@ public sealed partial class TransportTests : IAsyncLifetime
             RouteId = route.Id, StopId = stop.Id, StopOrder = i, ArrivalOffsetMinutes = i * 2
         }).ToArray();
         db.RouteStops.AddRange(routeStops);
-        var trips = new[] { 1, 2, 2 }.Select(capacity => new Trip
+        var trips = new[] { 1, 2, 2 }.Select((capacity, index) => new Trip
         {
             BusId = busId, RouteId = route.Id, Capacity = capacity,
-            Fare = 7.50m, DepartureAt = clock.Now.AddHours(3)
+            Fare = 7.50m, DepartureAt = clock.Now.AddHours(3 + index),
+            ArrivalAt = clock.Now.AddHours(3 + index).AddMinutes(30)
         }).ToArray();
         db.Trips.AddRange(trips);
         await db.SaveChangesAsync();

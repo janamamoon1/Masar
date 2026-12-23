@@ -17,26 +17,32 @@ public sealed class Student : Entity
 
 public sealed class University : Entity
 {
-    public required string Name { get; init; }
+    public required string Name { get; set; }
+    public bool IsActive { get; set; } = true;
 }
 
 public sealed class City : Entity
 {
-    public required string Name { get; init; }
+    public required string Name { get; set; }
+    public bool IsActive { get; set; } = true;
 }
 
 public sealed class Stop : Entity
 {
-    public required string Name { get; init; }
-    public required int CityId { get; init; }
-    public int? UniversityId { get; init; }
+    public required string Name { get; set; }
+    public required int CityId { get; set; }
+    public int? UniversityId { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public bool IsActive { get; set; } = true;
 }
 
 public sealed class Route : Entity
 {
     public string? Name { get; set; }
-    public required int UniversityId { get; init; }
-    public required Direction Direction { get; init; }
+    public required int UniversityId { get; set; }
+    public required Direction Direction { get; set; }
+    public bool IsActive { get; set; } = true;
 }
 
 public sealed class RouteStop : Entity
@@ -71,13 +77,15 @@ public sealed class TripStaff
 
 public sealed class Trip : Entity
 {
-    public required int BusId { get; init; }
-    public required int RouteId { get; init; }
+    public required int BusId { get; set; }
+    public required int RouteId { get; set; }
     public Route Route { get; private set; } = null!;
     public Bus Bus { get; private set; } = null!;
-    public required DateTimeOffset DepartureAt { get; init; }
-    public required int Capacity { get; init; }
-    public required decimal Fare { get; init; }
+    public required DateTimeOffset DepartureAt { get; set; }
+    // Legacy records have no trustworthy scheduled end; new schedules require one.
+    public DateTimeOffset? ArrivalAt { get; set; }
+    public required int Capacity { get; set; }
+    public required decimal Fare { get; set; }
     public int OccupiedSeats { get; set; }
     public TripStatus Status { get; set; }
     public DateTimeOffset? CancelledAt { get; set; }

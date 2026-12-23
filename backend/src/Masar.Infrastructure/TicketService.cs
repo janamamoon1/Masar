@@ -25,7 +25,8 @@ public sealed partial class TicketService(AppDbContext db, TimeProvider clock, I
             return View(prior.Ticket!);
         }
 
-        if (trip.Status != TripStatus.Scheduled || trip.DepartureAt <= clock.GetUtcNow() || !trip.Bus.IsActive)
+        if (trip.Status != TripStatus.Scheduled || trip.DepartureAt <= clock.GetUtcNow() || !trip.Bus.IsActive ||
+            !await db.AvailableRoutes().AnyAsync(r => r.Id == trip.RouteId, ct))
             throw new RuleException("SalesClosed");
 
         var stops = await db.RouteStops.Where(s => s.RouteId == trip.RouteId &&

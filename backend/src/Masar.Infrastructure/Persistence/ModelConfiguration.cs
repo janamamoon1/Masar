@@ -8,15 +8,38 @@ internal static class ModelConfiguration
 {
     internal static void ConfigureTransport(this ModelBuilder model)
     {
+        // PostgreSQL computes the duplicate key for existing and newly written names.
+        const string normalizedName = """lower(btrim(regexp_replace("Name", '[[:space:]]+', ' ', 'g')))""";
+        var university = model.Entity<University>();
+        university.Property(u => u.IsActive).HasDefaultValue(true);
+        university.Property<string>("NormalizedName").HasComputedColumnSql(normalizedName, stored: true);
+        university.HasIndex("NormalizedName").IsUnique();
+        var city = model.Entity<City>();
+        city.Property(c => c.IsActive).HasDefaultValue(true);
+        city.Property<string>("NormalizedName").HasComputedColumnSql(normalizedName, stored: true);
+        city.HasIndex("NormalizedName").IsUnique();
+        var catalogStop = model.Entity<Stop>();
+        catalogStop.Property(s => s.IsActive).HasDefaultValue(true);
+        catalogStop.Property<string>("NormalizedName").HasComputedColumnSql(normalizedName, stored: true);
+        catalogStop.HasIndex("CityId", "UniversityId", "NormalizedName").IsUnique().AreNullsDistinct(false);
+        catalogStop.ToTable(t => t.HasCheckConstraint("CK_Stop_Coordinates", """
+            ("Latitude" IS NULL AND "Longitude" IS NULL) OR
+            ("Latitude" IS NOT NULL AND "Longitude" IS NOT NULL AND
+             "Latitude" BETWEEN -90 AND 90 AND "Longitude" BETWEEN -180 AND 180)
+            """));
+
         var student = model.Entity<Student>();
         student.HasOne<IdentityUser<int>>().WithOne().HasForeignKey<Student>(s => s.UserId);
         student.HasOne<University>().WithMany().HasForeignKey(s => s.UniversityId);
         model.Entity<Stop>().HasOne<City>().WithMany().HasForeignKey(s => s.CityId);
         model.Entity<Stop>().HasOne<University>().WithMany().HasForeignKey(s => s.UniversityId);
         model.Entity<Route>().HasOne<University>().WithMany().HasForeignKey(r => r.UniversityId);
+        model.Entity<Route>().Property(r => r.IsActive).HasDefaultValue(true);
+        model.Entity<Route>().ToTable(t => t.HasCheckConstraint("CK_Route_Direction", "\"Direction\" IN ('Outbound','Return')"));
         var stop = model.Entity<RouteStop>();
         stop.HasOne<Route>().WithMany().HasForeignKey(s => s.RouteId);
         stop.HasIndex(s => new { s.RouteId, s.StopOrder }).IsUnique();
+        stop.HasIndex(s => new { s.RouteId, s.StopId }).IsUnique();
         stop.ToTable(t => t.HasCheckConstraint("CK_RouteStop_Order", """
             "StopOrder" >= 0 AND "ArrivalOffsetMinutes" >= 0
             """));
@@ -38,8 +61,11 @@ internal static class ModelConfiguration
         staff.HasOne<Trip>().WithMany().HasForeignKey(s => s.TripId);
         staff.HasOne<IdentityUser<int>>().WithMany().HasForeignKey(s => s.UserId);
 
+        model.Entity<Trip>().HasIndex(t => new { t.BusId, t.DepartureAt });
+        model.Entity<Trip>().HasIndex(t => new { t.RouteId, t.DepartureAt });
         model.Entity<Trip>().ToTable(t =>
         {
+            t.HasCheckConstraint("CK_Trip_Arrival", "\"ArrivalAt\" IS NULL OR \"ArrivalAt\" > \"DepartureAt\"");
             t.HasCheckConstraint("CK_Trip_Capacity", """
                 "Capacity" > 0 AND "OccupiedSeats" BETWEEN 0 AND "Capacity" AND "Fare" > 0
                 """);

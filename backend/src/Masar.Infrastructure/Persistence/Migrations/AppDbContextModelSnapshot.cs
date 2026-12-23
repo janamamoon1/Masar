@@ -118,11 +118,24 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("NormalizedName")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(btrim(regexp_replace(\"Name\", '[[:space:]]+', ' ', 'g')))", true);
+
                     b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
 
                     b.ToTable("Cities");
                 });
@@ -207,6 +220,11 @@ namespace Masar.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Name")
                         .HasColumnType("text");
 
@@ -217,7 +235,10 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UniversityId");
 
-                    b.ToTable("Routes");
+                    b.ToTable("Routes", t =>
+                        {
+                            t.HasCheckConstraint("CK_Route_Direction", "\"Direction\" IN ('Outbound','Return')");
+                        });
                 });
 
             modelBuilder.Entity("Masar.Domain.RouteStop", b =>
@@ -244,6 +265,9 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StopId");
 
+                    b.HasIndex("RouteId", "StopId")
+                        .IsUnique();
+
                     b.HasIndex("RouteId", "StopOrder")
                         .IsUnique();
 
@@ -264,20 +288,42 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<int>("CityId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("NormalizedName")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(btrim(regexp_replace(\"Name\", '[[:space:]]+', ' ', 'g')))", true);
 
                     b.Property<int?>("UniversityId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CityId");
-
                     b.HasIndex("UniversityId");
 
-                    b.ToTable("Stops");
+                    b.HasIndex("CityId", "UniversityId", "NormalizedName")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("CityId", "UniversityId", "NormalizedName"), false);
+
+                    b.ToTable("Stops", t =>
+                        {
+                            t.HasCheckConstraint("CK_Stop_Coordinates", "(\"Latitude\" IS NULL AND \"Longitude\" IS NULL) OR\n(\"Latitude\" IS NOT NULL AND \"Longitude\" IS NOT NULL AND\n \"Latitude\" BETWEEN -90 AND 90 AND \"Longitude\" BETWEEN -180 AND 180)");
+                        });
                 });
 
             modelBuilder.Entity("Masar.Domain.Student", b =>
@@ -456,6 +502,9 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTimeOffset?>("ArrivalAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("BusId")
                         .HasColumnType("integer");
 
@@ -488,12 +537,14 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BusId");
+                    b.HasIndex("BusId", "DepartureAt");
 
-                    b.HasIndex("RouteId");
+                    b.HasIndex("RouteId", "DepartureAt");
 
                     b.ToTable("Trips", t =>
                         {
+                            t.HasCheckConstraint("CK_Trip_Arrival", "\"ArrivalAt\" IS NULL OR \"ArrivalAt\" > \"DepartureAt\"");
+
                             t.HasCheckConstraint("CK_Trip_Capacity", "\"Capacity\" > 0 AND \"OccupiedSeats\" BETWEEN 0 AND \"Capacity\" AND \"Fare\" > 0");
 
                             t.HasCheckConstraint("CK_Trip_Status", "(\"Status\" IN ('Scheduled','InProgress','Completed') AND \"CancelledAt\" IS NULL)\nOR (\"Status\" = 'Cancelled' AND \"CancelledAt\" IS NOT NULL AND \"CancellationReason\" IS NOT NULL)");
@@ -523,11 +574,24 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("NormalizedName")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(btrim(regexp_replace(\"Name\", '[[:space:]]+', ' ', 'g')))", true);
+
                     b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
 
                     b.ToTable("Universities");
                 });

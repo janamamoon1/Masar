@@ -14,6 +14,9 @@ public static class DependencyInjection
         services.AddSingleton<IPaymentProvider>(_ => new MockPaymentProvider(
             bool.TryParse(configuration["MockPayment:Decline"], out var decline) && decline));
         services.AddScoped<FleetService>();
+        services.AddScoped<CatalogService>();
+        services.AddScoped<RouteService>();
+        services.AddScoped<TripSchedulingService>();
         services.AddScoped<TicketService>();
         services.AddScoped<WalletService>();
         services.AddScoped<TripOperations>();
