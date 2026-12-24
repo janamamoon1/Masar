@@ -7,17 +7,17 @@ namespace Masar.Infrastructure;
 
 public sealed class TripOperations(AppDbContext db, ITicketTokens tokens, TimeProvider clock)
 {
-    private async Task RequireAssignment(int staffId, int tripId, CancellationToken ct)
-    {
-        if (!await db.TripStaff.AnyAsync(s => s.TripId == tripId && s.UserId == staffId, ct))
-            throw new RuleException("AssignmentRequired", ErrorKind.Forbidden);
-    }
-
     public async Task<ScanView> Scan(int staffId, int tripId, ScanRequest request, CancellationToken ct)
     {
+        var assigned = db.OperatorTrips(staffId).Where(t => t.Id == tripId);
+        if (!await assigned.AnyAsync(ct))
+            return new(ScanResult.UnauthorizedOperator, null);
+
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var trip = await db.LockTrip(tripId, ct);
-        await RequireAssignment(staffId, tripId, ct);
+        // Assignment changes take the same trip lock. Recheck after waiting, before token lookup.
+        if (!await assigned.AnyAsync(ct))
+            return new(ScanResult.UnauthorizedOperator, null);
         Ticket? ticket = null;
         if (request.QrToken is { Length: 43 })
         {
@@ -28,7 +28,7 @@ public sealed class TripOperations(AppDbContext db, ITicketTokens tokens, TimePr
         var result = ticket?.Scan(trip, now) ?? ScanResult.Invalid;
         // Never disclose passenger information from a different trip.
         ScannedTicket? details = null;
-        if (ticket != null && ticket.TripId == tripId)
+        if (ticket != null && result is ScanResult.Valid or ScanResult.AlreadyUsed)
         {
             details = await (
                 from student in db.Students
@@ -42,18 +42,31 @@ public sealed class TripOperations(AppDbContext db, ITicketTokens tokens, TimePr
         }
         db.TicketScans.Add(new TicketScan
         {
-            TripId = tripId, TicketId = ticket?.Id, StaffId = staffId, ScannedAt = now, Result = result
+            TripId = tripId, TicketId = result == ScanResult.WrongTrip ? null : ticket?.Id,
+            StaffId = staffId, ScannedAt = now, Result = result
         });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new ScanView(result, details);
     }
 
+    public async Task<Page<ManifestPassenger>> Passengers(int ownerId, int tripId, int page, int pageSize, CancellationToken ct)
+    {
+        await db.RequireOwner(ownerId, tripId, ct);
+        var trips = db.OperatorTrips(ownerId, ownerOnly: true);
+        return await db.Tickets.AsNoTracking()
+            .Where(t => t.TripId == tripId && t.Status != TicketStatus.Cancelled && trips.Any(a => a.Id == t.TripId))
+            .OrderBy(t => t.Id)
+            .Select(t => new ManifestPassenger(t.Id, t.Payment.Student.FullName, t.BoardingRouteStopId,
+                t.AlightingRouteStopId, t.Status)).ReadPage(page, pageSize, ct);
+    }
+
     public async Task<List<ManifestStop>> Manifest(int staffId, int tripId, CancellationToken ct)
     {
-        await RequireAssignment(staffId, tripId, ct);
-        var trip = await db.Trips.Where(t => t.Id == tripId)
-            .Select(t => new { t.RouteId, t.DepartureAt }).SingleAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        var trip = await db.OperatorTrips(staffId, ownerOnly: true).Where(t => t.Id == tripId)
+            .Select(t => new { t.RouteId, t.DepartureAt }).SingleOrDefaultAsync(ct)
+            ?? throw new RuleException("AssignedOwnerRequired", ErrorKind.Forbidden);
         var stops = await db.RouteStops.Where(s => s.RouteId == trip.RouteId).OrderBy(s => s.StopOrder)
             .Select(s => new { s.Id, s.StopId, s.Stop.Name, s.StopOrder, s.ArrivalOffsetMinutes }).ToListAsync(ct);
 
@@ -65,6 +78,7 @@ public sealed class TripOperations(AppDbContext db, ITicketTokens tokens, TimePr
             .Select(g => new { Id = g.Key, Board = g.Sum(m => m.Board), Alight = g.Sum(m => m.Alight) })
             .ToDictionaryAsync(m => m.Id, ct);
 
+        await tx.CommitAsync(ct);
         return stops.Select((s, index) =>
         {
             var count = counts.GetValueOrDefault(s.Id);

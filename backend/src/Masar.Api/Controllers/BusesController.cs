@@ -17,6 +17,7 @@ public sealed class BusesController(FleetService fleet) : ApiController
     public Task<Bus> Details(int id, CancellationToken ct) => fleet.Details(id, ct);
 
     [HttpPost]
+    [ProducesResponseType<Bus>(StatusCodes.Status201Created)]
     public async Task<ActionResult<Bus>> Create(BusRequest request, CancellationToken ct)
     {
         var bus = await fleet.Save(UserId, null, request, ct);
@@ -30,6 +31,7 @@ public sealed class BusesController(FleetService fleet) : ApiController
     public Task<List<int>> Members(int id, CancellationToken ct) => fleet.Members(id, ct);
 
     [HttpPost("{id:int}/members")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Add(int id, AddMember request, CancellationToken ct)
     {
         await fleet.ChangeMember(UserId, id, request.UserId, true, ct);
@@ -37,6 +39,7 @@ public sealed class BusesController(FleetService fleet) : ApiController
     }
 
     [HttpDelete("{id:int}/members/{userId:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Remove(int id, int userId, CancellationToken ct)
     {
         await fleet.ChangeMember(UserId, id, userId, false, ct);

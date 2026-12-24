@@ -82,7 +82,7 @@ public sealed partial class TransportTests
     public async Task RouteAndTripHistoryCannotBeRewritten()
     {
         using var admin = await Login(owner);
-        var ticket = await Buy(alice, Request(first, "history"));
+        var ticket = await Buy(alice, first, "history");
         var route = await ValidRoute();
         var trip = (await admin.GetFromJsonAsync<TripView>($"admin/trips/{first}", Json))!;
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"admin/routes/{trip.RouteId}", route, Json)).StatusCode);
@@ -90,7 +90,7 @@ public sealed partial class TransportTests
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"admin/trips/{first}", update, Json)).StatusCode);
         Assert.Equal(ticket.Fare, (await admin.GetFromJsonAsync<TripView>($"admin/trips/{first}", Json))!.Fare);
         (await admin.PutAsJsonAsync($"admin/routes/{trip.RouteId}/activation", new RouteActivationRequest(false))).EnsureSuccessStatusCode();
-        Assert.Equal("SalesClosed", await Outcome(Buy(bob, Request(second, "inactive-route"))));
+        Assert.Equal("SalesClosed", await Outcome(Buy(bob, second, "inactive-route")));
         Assert.Equal(ticket.Id, await Run<AppDbContext, int>(db => db.Tickets.Select(t => t.Id).SingleAsync()));
     }
 
@@ -145,13 +145,13 @@ public sealed partial class TransportTests
     {
         using var admin = await Login(owner);
         using var student = await Login(alice);
-        var issued = await Buy(alice, Request(first, "complete"));
+        var issued = await Buy(alice, first, "complete");
         Assert.Equal(HttpStatusCode.Forbidden, (await student.PostAsync($"admin/trips/{first}/start", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync($"admin/trips/{first}/complete", null)).StatusCode);
         var race = await Task.WhenAll(admin.PostAsync($"admin/trips/{first}/start", null), admin.PostAsync($"admin/trips/{first}/start", null));
         Assert.Single(race, r => r.StatusCode == HttpStatusCode.OK);
         Assert.Single(race, r => r.StatusCode == HttpStatusCode.Conflict);
-        Assert.Equal("SalesClosed", await Outcome(Buy(bob, Request(first, "started"))));
+        Assert.Equal("SalesClosed", await Outcome(Buy(bob, first, "started")));
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"admin/trips/{first}/cancel", new CancelTripRequest("test"))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"admin/trips/{first}/complete", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync($"admin/trips/{first}/start", null)).StatusCode);
@@ -183,7 +183,7 @@ public sealed partial class TransportTests
         Assert.Equal(boarding, stops[1].RouteStopId);
         Assert.Equal(campus, stops[^1].RouteStopId);
         Assert.Equal(utc.AddMinutes(stops[^1].ArrivalOffsetMinutes), stops[^1].ExpectedArrivalAt);
-        await Buy(alice, Request(trip.Id, "full"));
+        await Buy(alice, trip.Id, "full");
         var detail = (await student.GetFromJsonAsync<TripView>($"trips/{trip.Id}", Json))!;
         Assert.Equal(0, detail.AvailableSeats);
         Assert.False(detail.IsBookable);
@@ -200,7 +200,7 @@ public sealed partial class TransportTests
         var trip = (await admin.GetFromJsonAsync<TripView>($"admin/trips/{first}", Json))!;
         var request = new ScheduleTripRequest(trip.RouteId, trip.BusId, trip.DepartureAt,
             trip.ArrivalAt!.Value, trip.Fare + 2, trip.Capacity);
-        var purchase = Buy(alice, Request(first, "fare-race"));
+        var purchase = Buy(alice, first, "fare-race");
         var edit = admin.PutAsJsonAsync($"admin/trips/{first}", request, Json);
         await Task.WhenAll(purchase, edit);
         var editResult = await edit;
@@ -246,8 +246,11 @@ public sealed partial class TransportTests
         var trip = await ReadCreated<TripView>(await admin.PostAsJsonAsync("admin/trips", schedule, Json));
         Assert.Equal(route.Id, Assert.Single((await student.GetFromJsonAsync<Page<RouteSummary>>($"routes?universityId={university.Id}", Json))!.Items).Id);
         Assert.Equal(trip.Id, Assert.Single((await student.GetFromJsonAsync<Page<TripView>>($"trips?universityId={university.Id}", Json))!.Items).Id);
-        var purchase = await student.PostAsJsonAsync("tickets/purchase", new PurchaseRequest(trip.Id,
-            route.Stops[0].RouteStopId, route.Stops[1].RouteStopId, PaymentMethod.Mock, "other-university"), Json);
+        using var reservation = await student.PostAsJsonAsync("bookings", new BookingRequest(trip.Id,
+            route.Stops[0].RouteStopId, route.Stops[1].RouteStopId), Json);
+        reservation.EnsureSuccessStatusCode();
+        var hold = (await reservation.Content.ReadFromJsonAsync<BookingView>(Json))!;
+        var purchase = await student.PostAsJsonAsync($"bookings/{hold.Id}/pay", new PaymentRequest("other-university"), Json);
         purchase.EnsureSuccessStatusCode();
     }
 }

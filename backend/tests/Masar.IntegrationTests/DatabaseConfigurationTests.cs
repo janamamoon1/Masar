@@ -34,7 +34,12 @@ public sealed class DatabaseConfigurationTests
             builder.UseEnvironment("Development").UseSetting("ConnectionStrings:DefaultConnection", ""));
         using var client = factory.CreateClient();
         Assert.Equal("Healthy", await client.GetStringAsync("/health"));
-        Assert.Contains("\"openapi\"", await client.GetStringAsync("/openapi/v1.json"));
+        var spec = await client.GetStringAsync("/openapi/v1.json");
+        Assert.Contains("\"openapi\"", spec);
+        Assert.DoesNotContain("wallet", spec, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("tickets/purchase", spec);
+        Assert.Contains("/api/v1/bookings/{id}/pay", spec);
+        Assert.Contains("/api/v1/admin/refunds/{id}/mock-refund", spec);
         Assert.Contains("scalar", await client.GetStringAsync("/scalar/v1"), StringComparison.OrdinalIgnoreCase);
 
         using var scope = factory.Services.CreateScope();

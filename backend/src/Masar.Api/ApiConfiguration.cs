@@ -49,6 +49,7 @@ internal static class ApiConfiguration
                 ErrorKind.Forbidden => 403,
                 ErrorKind.Missing => 404,
                 ErrorKind.Declined => 402,
+                ErrorKind.Unavailable => 503,
                 _ => 409
             };
             await Results.Problem(title: ex.Message, statusCode: status).ExecuteAsync(context);

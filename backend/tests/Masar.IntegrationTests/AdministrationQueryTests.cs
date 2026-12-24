@@ -34,7 +34,7 @@ public sealed class AdministrationQueryTests
         await using var db = OpenContext();
         // These read-only service methods do not call Identity managers.
         var users = new UserService(db, null!, null!, TimeProvider.System);
-        var admin = new AdministrationService(db);
+        var admin = new AdministrationService(db, TimeProvider.System, new FinancialSimulation(false));
         var from = DateTimeOffset.UtcNow.AddDays(-1);
         var to = from.AddDays(1);
         // The interceptor throws only after EF has translated the query and tries to open a connection.
@@ -42,14 +42,14 @@ public sealed class AdministrationQueryTests
         await Assert.ThrowsAsync<QueryCompiledException>(() => users.Details(1, default));
         await Assert.ThrowsAsync<QueryCompiledException>(() => users.Profile(1, default));
         await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Tickets(1, 1, TicketStatus.Used, from, to, 1, 20, default));
-        await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Payments(1, 1, PaymentStatus.Refunded, PaymentMethod.Mock, from, to, 1, 20, default));
-        await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Scans(1, 1, 1, ScanResult.Valid, from, to, 1, 20, default));
-        await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Transactions(1, 1, TransactionKind.Refund, from, to, 1, 20, default));
+        await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Payments(1, 1, PaymentStatus.Refunded, from, to, 1, 20, default));
+        await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Scans(1, 1, 1, 1, ScanResult.Valid, from, to, 1, 20, default));
+        await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Refunds(1, 1, RefundStatus.Pending, 1, 20, default));
         await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Audits(1, 1, 1, "TicketIssued", from, to, 1, 20, default));
         await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Ticket(1, default));
         await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Payment(1, default));
-        await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Scan(1, default));
-        await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Transaction(1, default));
+        await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Scan(1, 1, default));
+        await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Refund(1, default));
         await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Audit(1, default));
         await Assert.ThrowsAsync<QueryCompiledException>(() => admin.Settings(default));
         Assert.False(db.Database.HasPendingModelChanges());
@@ -63,7 +63,7 @@ public sealed class AdministrationQueryTests
     {
         await using var db = OpenContext();
         var users = new UserService(db, null!, null!, TimeProvider.System);
-        var admin = new AdministrationService(db);
+        var admin = new AdministrationService(db, TimeProvider.System, new FinancialSimulation(false));
         var request = new RegisterStudentRequest("Student", "wrong", "+970599123456", "example", 1);
         Assert.Equal("InvalidEmail", (await Assert.ThrowsAsync<RuleException>(() => users.Register(request, default))).Message);
         Assert.Equal("InvalidPhoneNumber", (await Assert.ThrowsAsync<RuleException>(() =>

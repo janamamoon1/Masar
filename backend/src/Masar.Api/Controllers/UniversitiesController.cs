@@ -16,6 +16,7 @@ public sealed class UniversitiesController(CatalogService catalog) : ApiControll
     public Task<UniversityView> Details(int id, CancellationToken ct) => catalog.UniversityDetails(id, ct);
 
     [HttpPost]
+    [ProducesResponseType<UniversityView>(StatusCodes.Status201Created)]
     public async Task<ActionResult<UniversityView>> Create(CatalogNameRequest request, CancellationToken ct)
     {
         var item = await catalog.SaveUniversity(null, request, ct);
@@ -27,6 +28,7 @@ public sealed class UniversitiesController(CatalogService catalog) : ApiControll
         catalog.SaveUniversity(id, request, ct);
 
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Deactivate(int id, CancellationToken ct)
     {
         await catalog.DeactivateUniversity(id, ct);

@@ -18,6 +18,7 @@ public sealed class RoutesController(RouteService routes) : ApiController
     public Task<RouteView> Details(int id, CancellationToken ct) => routes.Details(id, false, ct);
 
     [HttpPost]
+    [ProducesResponseType<RouteView>(StatusCodes.Status201Created)]
     public async Task<ActionResult<RouteView>> Create(RouteRequest request, CancellationToken ct)
     {
         var route = await routes.Save(UserId, null, request, ct);

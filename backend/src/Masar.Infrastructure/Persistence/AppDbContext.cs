@@ -19,6 +19,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<BusMember> BusMembers => Set<BusMember>();
     public DbSet<TripStaff> TripStaff => Set<TripStaff>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<Refund> Refunds => Set<Refund>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();

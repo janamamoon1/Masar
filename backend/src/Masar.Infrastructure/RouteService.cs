@@ -47,7 +47,10 @@ public sealed class RouteService(AppDbContext db, TimeProvider clock)
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var route = id.HasValue ? await db.LockRoute(id.Value, ct) :
             new Route { Name = name, UniversityId = request.UniversityId, Direction = request.Direction };
-        if (id.HasValue && await db.Trips.AnyAsync(t => t.RouteId == route.Id, ct))
+        // A reassigned trip can leave expired bookings referencing the old itinerary.
+        if (id.HasValue && (await db.Trips.AnyAsync(t => t.RouteId == route.Id, ct) ||
+            await db.RouteStops.AnyAsync(s => s.RouteId == route.Id && db.Bookings.Any(b =>
+                b.BoardingRouteStopId == s.Id || b.AlightingRouteStopId == s.Id), ct)))
             throw new RuleException("RouteAlreadyScheduled");
         await ValidateCatalog(request.UniversityId, request.Direction, ordered, ct);
         route.Name = name;

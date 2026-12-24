@@ -2,7 +2,7 @@ using Masar.Domain;
 
 namespace Masar.Application;
 
-public enum ErrorKind { Invalid, Missing, Conflict, Forbidden, Declined }
+public enum ErrorKind { Invalid, Missing, Conflict, Forbidden, Declined, Unavailable }
 
 public sealed class RuleException(string code, ErrorKind kind = ErrorKind.Conflict) : Exception(code)
 {
@@ -17,7 +17,7 @@ public sealed record BusRequest(int OwnerId, string PlateNumber, int Capacity, b
             throw new RuleException("InvalidBus", ErrorKind.Invalid);
 
         var plate = PlateNumber?.Trim().ToUpperInvariant();
-        if (string.IsNullOrEmpty(plate) || plate.Length > 32)
+        if (string.IsNullOrEmpty(plate) || plate.Length > 32 || plate.Contains('\0') || Name?.Contains('\0') == true)
             throw new RuleException("InvalidPlate", ErrorKind.Invalid);
 
         return plate;

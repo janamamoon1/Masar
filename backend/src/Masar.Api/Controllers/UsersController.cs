@@ -29,6 +29,7 @@ public sealed class UsersController(UserService service) : ApiController
     public Task<UserView> Details(int id, CancellationToken ct) => service.Details(id, ct);
 
     [HttpPost]
+    [ProducesResponseType<UserView>(StatusCodes.Status201Created)]
     public async Task<ActionResult<UserView>> Provision(ProvisionUserRequest request, CancellationToken ct)
     {
         var user = await service.Provision(UserId, request, ct);

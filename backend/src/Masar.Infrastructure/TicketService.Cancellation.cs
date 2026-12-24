@@ -9,7 +9,7 @@ public sealed partial class TicketService
 {
     public async Task<TicketView> Cancel(int userId, int id, CancellationToken ct)
     {
-        var studentId = await wallets.StudentId(userId, ct);
+        var studentId = await StudentId(userId, ct);
         var tripId = await db.Tickets.Where(t => t.Id == id && t.StudentId == studentId)
             .Select(t => (int?)t.TripId).SingleOrDefaultAsync(ct)
             ?? throw new RuleException("TicketNotFound", ErrorKind.Missing);
@@ -20,11 +20,9 @@ public sealed partial class TicketService
         if (ticket.Status != TicketStatus.Issued || trip.Status != TripStatus.Scheduled)
             throw new RuleException("TicketNotCancellable");
 
-        var balances = await wallets.LockRefundWallets([studentId], ct);
-        var settings = await db.SystemSettings.SingleAsync(ct);
-        var now = clock.GetUtcNow();
-        TicketPolicy.CheckCancellation(ticket.IssuedAt, trip.DepartureAt, now, settings);
-        CancelAndRefund(userId, trip, ticket, balances[studentId], now);
+        var now = Now();
+        TicketPolicy.CheckCancellation(trip.DepartureAt, now, ticket.CancellationLeadMinutes);
+        CancelAndQueueRefund(userId, trip, ticket, now);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return View(ticket);
@@ -32,7 +30,7 @@ public sealed partial class TicketService
 
     public async Task CancelTrip(int actor, int tripId, CancelTripRequest request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Length > 500)
+        if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Length > 500 || request.Reason.Contains('\0'))
             throw new RuleException("InvalidReason", ErrorKind.Invalid);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -44,28 +42,29 @@ public sealed partial class TicketService
 
         var tickets = await db.Tickets.Include(t => t.Payment)
             .Where(t => t.TripId == tripId && t.Status == TicketStatus.Issued).ToListAsync(ct);
-        var balances = await wallets.LockRefundWallets(tickets.Select(t => t.StudentId).ToArray(), ct);
-        var now = clock.GetUtcNow();
+        var now = Now();
         if (now >= trip.DepartureAt)
             throw new RuleException("TripAlreadyDeparted");
 
+        await db.ReleaseBookings(tripId, now, ct);
         trip.Status = TripStatus.Cancelled;
         trip.CancelledAt = now;
         trip.CancellationReason = request.Reason.Trim();
         foreach (var ticket in tickets)
-            CancelAndRefund(actor, trip, ticket, balances[ticket.StudentId], now);
+            CancelAndQueueRefund(actor, trip, ticket, now);
         db.Audit(actor, "TripCancelled", tripId, now);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
 
-    private void CancelAndRefund(int actor, Trip trip, Ticket ticket, Wallet wallet, DateTimeOffset now)
+    private void CancelAndQueueRefund(int actor, Trip trip, Ticket ticket, DateTimeOffset now)
     {
-        if (ticket.Payment.Status != PaymentStatus.Succeeded)
+        if (ticket.Payment.Status != PaymentStatus.Succeeded || ticket.Payment.Amount != ticket.Fare ||
+            ticket.Payment.StudentId != ticket.StudentId || ticket.Payment.TripId != trip.Id)
             throw new RuleException("PaymentNotRefundable");
         ticket.Cancel(now);
-        db.WalletTransactions.Add(wallet.Refund(ticket.Payment, now));
         trip.OccupiedSeats--;
-        db.Audit(actor, "TicketRefunded", ticket.Id, now);
+        db.Refunds.Add(new Refund { PaymentId = ticket.PaymentId, Amount = ticket.Payment.Amount, CreatedAt = now });
+        db.Audit(actor, "TicketCancelled", ticket.Id, now);
     }
 }

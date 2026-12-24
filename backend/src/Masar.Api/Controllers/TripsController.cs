@@ -22,6 +22,7 @@ public sealed class TripsController(FleetService fleet, TicketService ticketing,
     public Task<List<TripStopView>> Stops(int id, CancellationToken ct) => trips.Stops(id, ct);
 
     [HttpPost]
+    [ProducesResponseType<TripView>(StatusCodes.Status201Created)]
     public async Task<ActionResult<TripView>> Create(ScheduleTripRequest request, CancellationToken ct)
     {
         var trip = await trips.Save(UserId, null, request, ct);
@@ -41,6 +42,7 @@ public sealed class TripsController(FleetService fleet, TicketService ticketing,
     public Task<List<int>> Staff(int id, CancellationToken ct) => fleet.Staff(id, ct);
 
     [HttpPut("{id:int}/staff")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Replace(int id, StaffRequest request, CancellationToken ct)
     {
         await fleet.ReplaceStaff(UserId, id, request, ct);
@@ -48,6 +50,7 @@ public sealed class TripsController(FleetService fleet, TicketService ticketing,
     }
 
     [HttpPost("{id:int}/cancel")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Cancel(int id, CancelTripRequest request, CancellationToken ct)
     {
         await ticketing.CancelTrip(UserId, id, request, ct);

@@ -70,13 +70,17 @@ public sealed partial class TransportTests : IAsyncLifetime
         var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser<int>>>();
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<int>>>();
         Assert.True((await roles.CreateAsync(new IdentityRole<int>("Admin"))).Succeeded);
+        foreach (var role in new[] { MasarRoles.BusOwner, MasarRoles.BusStaff })
+            Assert.True((await roles.CreateAsync(new IdentityRole<int>(role))).Succeeded);
         async Task<int> CreateUser(string name, bool admin = false)
         {
             var user = new IdentityUser<int> { UserName = name };
+            // A new shadow bool starts as false even though the database default is true.
+            db.Entry(user).Property<bool>("IsActive").CurrentValue = true;
             Assert.True((await users.CreateAsync(user, password)).Succeeded);
             Assert.True(user.Id > 0);
             if (admin)
-                Assert.True((await users.AddToRoleAsync(user, "Admin")).Succeeded);
+                Assert.True((await users.AddToRolesAsync(user, [MasarRoles.Admin, MasarRoles.BusOwner])).Succeeded);
             userNames.Add(user.Id, name);
             return user.Id;
         }
@@ -134,18 +138,23 @@ public sealed partial class TransportTests : IAsyncLifetime
         return await operation(scope.ServiceProvider.GetRequiredService<TService>());
     }
 
-    private PurchaseRequest Request(int trip, string key, PaymentMethod method = PaymentMethod.Mock) =>
-        new(trip, boarding, campus, method, key);
+    private BookingRequest Request(int trip) => new(trip, boarding, campus);
 
-    private Task<TicketView> Buy(int user, PurchaseRequest request) =>
-        Run<TicketService, TicketView>(s => s.Purchase(user, request, default));
+    private Task<BookingView> Reserve(int user, int trip) =>
+        Run<TicketService, BookingView>(s => s.Reserve(user, Request(trip), default));
+
+    private Task<TicketView> Pay(int user, int bookingId, string key) =>
+        Run<TicketService, TicketView>(s => s.Pay(user, bookingId, new(key), default));
+
+    private async Task<TicketView> Buy(int user, int trip, string key) =>
+        await Pay(user, (await Reserve(user, trip)).Id, key);
 
     private Task<TicketView> Cancel(int id) => Run<TicketService, TicketView>(s => s.Cancel(alice, id, default));
 
     private Task<ScanView> Scan(int tripId, string qr) =>
         Run<TripOperations, ScanView>(s => s.Scan(owner, tripId, new ScanRequest(qr), default));
 
-    private static async Task<string> Outcome(Task<TicketView> operation)
+    private static async Task<string> Outcome(Task operation)
     {
         try
         {
@@ -161,55 +170,58 @@ public sealed partial class TransportTests : IAsyncLifetime
     [PostgresFact]
     public async Task LastSeatAndIdempotencyAreSerialized()
     {
-        var results = await Task.WhenAll(Outcome(Buy(alice, Request(first, "a"))), Outcome(Buy(bob, Request(first, "b"))));
+        var results = await Task.WhenAll(Outcome(Reserve(alice, first)), Outcome(Reserve(bob, first)));
         Assert.Contains("Success", results);
         Assert.Contains("SoldOut", results);
-        var request = Request(second, "retry");
-        var retries = await Task.WhenAll(Buy(alice, request), Buy(alice, request));
+        Assert.Equal(1, await Run<AppDbContext, int>(db => db.Bookings.CountAsync()));
+        Assert.Equal(0, await Run<AppDbContext, int>(db => db.Tickets.CountAsync()));
+        var hold = await Reserve(alice, second);
+        var retries = await Task.WhenAll(Pay(alice, hold.Id, "retry"), Pay(alice, hold.Id, "retry"));
         Assert.Equal(retries[0].IssuedAt.Ticks, retries[1].IssuedAt.Ticks);
         Assert.True(retries[0] == retries[1]);
-        Assert.Equal("IdempotencyKeyReused", await Outcome(Buy(alice, request with { TripId = third })));
-        Assert.Equal("TicketAlreadyExists", await Outcome(Buy(alice, Request(second, "new"))));
-        Assert.Equal(2, await Run<AppDbContext, int>(db => db.Payments.CountAsync()));
+        Assert.Equal("BookingClosed", await Outcome(Pay(alice, hold.Id, "new")));
+        Assert.Equal("IdempotencyKeyReused", await Outcome(Buy(alice, third, "retry")));
+        Assert.Equal("TicketAlreadyExists", await Outcome(Reserve(alice, second)));
+        Assert.Equal(1, await Run<AppDbContext, int>(db => db.Tickets.CountAsync()));
+        Assert.Equal(1, await Run<AppDbContext, int>(db => db.Payments.CountAsync()));
     }
 
     [PostgresFact]
-    public async Task OneRefundCannotBeSpentTwiceAcrossTrips()
+    public async Task ConcurrentStudentCancellationsReleaseOneSeatAndQueueOneRefund()
     {
-        var ticket = await Buy(alice, Request(first, "paid"));
+        var ticket = await Buy(alice, first, "paid");
         var cancellations = await Task.WhenAll(Outcome(Cancel(ticket.Id)), Outcome(Cancel(ticket.Id)));
         Assert.Contains("Success", cancellations);
         Assert.Contains("TicketNotCancellable", cancellations);
         Assert.Equal(ScanResult.Cancelled, (await Scan(first, ticket.QrToken!)).Result);
-        var results = await Task.WhenAll(Outcome(Buy(alice, Request(second, "2", PaymentMethod.InternalWallet))),
-            Outcome(Buy(alice, Request(third, "3", PaymentMethod.InternalWallet))));
-        Assert.Contains("Success", results);
-        Assert.Contains("InsufficientBalance", results);
-        Assert.Equal(0m, await Run<AppDbContext, decimal>(db => db.Wallets.Select(w => w.Balance).SingleAsync()));
-        Assert.Equal(2, await Run<AppDbContext, int>(db => db.WalletTransactions.CountAsync()));
+        var refund = await Run<AppDbContext, Refund>(db => db.Refunds.SingleAsync());
+        Assert.Equal(RefundStatus.Pending, refund.Status);
+        Assert.Equal(ticket.PaymentId, refund.PaymentId);
+        Assert.Equal(ticket.Fare, refund.Amount);
+        Assert.Equal(0, await Run<AppDbContext, int>(db => db.WalletTransactions.CountAsync()));
         Assert.Equal(0, await Run<AppDbContext, int>(db => db.Trips.Where(t => t.Id == first).Select(t => t.OccupiedSeats).SingleAsync()));
     }
 
     [PostgresFact]
-    public async Task CancellationBoundaryUsesPurchaseTimeAndRefundsExactlyOnce()
+    public async Task CancellationBoundaryUsesDepartureAndQueuesExactlyOnce()
     {
-        var ticket = await Buy(alice, Request(first, "boundary"));
-        var late = await Buy(alice, Request(second, "late"));
-        clock.Now = ticket.IssuedAt.AddMinutes(30);
+        var ticket = await Buy(alice, first, "boundary");
+        var late = await Buy(alice, second, "late");
+        clock.Now = ticket.IssuedAt.AddHours(1);
         Assert.Equal("Success", await Outcome(Cancel(ticket.Id)));
-        clock.Now = clock.Now.AddMilliseconds(1);
+        clock.Now = clock.Now.AddHours(1).AddMilliseconds(1);
         Assert.Equal("CancellationClosed", await Outcome(Cancel(late.Id)));
         Assert.Equal("TicketNotCancellable", await Outcome(Cancel(ticket.Id)));
-        Assert.Equal(ticket.Fare, await Run<AppDbContext, decimal>(db => db.WalletTransactions.Select(e => e.Amount).SingleAsync()));
+        Assert.Equal(ticket.Fare, await Run<AppDbContext, decimal>(db => db.Refunds.Select(e => e.Amount).SingleAsync()));
         Assert.Equal(0, await Run<AppDbContext, int>(db => db.Trips.Where(t => t.Id == first).Select(t => t.OccupiedSeats).SingleAsync()));
     }
 
     [PostgresFact]
-    public async Task ScanChecksPaymentAndOperationalStateWithoutClockLimits()
+    public async Task ScanChecksPaymentAndOperationalStateInsideWindow()
     {
-        var paid = await Buy(alice, Request(first, "paid"));
-        var unpaid = await Buy(alice, Request(second, "unpaid"));
-        var completed = await Buy(alice, Request(third, "completed"));
+        var paid = await Buy(alice, first, "paid");
+        var unpaid = await Buy(alice, second, "unpaid");
+        var completed = await Buy(alice, third, "completed");
         await Run<AppDbContext, int>(async db =>
         {
             (await db.Trips.SingleAsync(t => t.Id == first)).Status = TripStatus.InProgress;
@@ -219,9 +231,11 @@ public sealed partial class TransportTests : IAsyncLifetime
             payment.FailureCode = "Declined";
             return await db.SaveChangesAsync();
         });
-        clock.Now = clock.Now.AddHours(8);
+        clock.Now = clock.Now.AddHours(3);
         Assert.Equal(ScanResult.Valid, (await Scan(first, paid.QrToken!)).Result);
+        clock.Now = clock.Now.AddHours(1);
         Assert.Equal(ScanResult.Invalid, (await Scan(second, unpaid.QrToken!)).Result);
+        clock.Now = clock.Now.AddHours(1);
         Assert.Equal(ScanResult.Invalid, (await Scan(third, completed.QrToken!)).Result);
         Assert.Equal(1, await Run<AppDbContext, int>(db => db.Tickets.CountAsync(t => t.Status == TicketStatus.Used)));
     }
@@ -229,13 +243,16 @@ public sealed partial class TransportTests : IAsyncLifetime
     [PostgresFact]
     public async Task CancellationAndScanHaveOnlyOneWinner()
     {
-        var ticket = await Buy(alice, Request(first, "race"));
+        // Deliberately overlap the two windows so either request can win under the trip lock.
+        await Run<AdministrationService, SystemSettingsView>(s => s.UpdateSettings(owner, new(60, 30, 10, 60, 30), default));
+        var ticket = await Buy(alice, first, "race");
+        clock.Now = clock.Now.AddHours(2);
         var scan = Scan(first, ticket.QrToken!);
         var cancellation = Outcome(Cancel(ticket.Id));
         await Task.WhenAll(scan, cancellation);
         var cancelled = await cancellation == "Success";
         Assert.Equal(cancelled ? ScanResult.Cancelled : ScanResult.Valid, (await scan).Result);
-        Assert.Equal(cancelled ? 1 : 0, await Run<AppDbContext, int>(db => db.WalletTransactions.CountAsync()));
+        Assert.Equal(cancelled ? 1 : 0, await Run<AppDbContext, int>(db => db.Refunds.CountAsync()));
         Assert.Equal(cancelled ? 0 : 1, await Run<AppDbContext, int>(db => db.Trips.Where(t => t.Id == first)
             .Select(t => t.OccupiedSeats).SingleAsync()));
     }
@@ -243,8 +260,9 @@ public sealed partial class TransportTests : IAsyncLifetime
     [PostgresFact]
     public async Task ConcurrentScansAndServiceCancellationPreserveUsedTicket()
     {
-        var used = await Buy(alice, Request(second, "one"));
-        var issued = await Buy(bob, Request(second, "two"));
+        var used = await Buy(alice, second, "one");
+        var issued = await Buy(bob, second, "two");
+        clock.Now = clock.Now.AddHours(3);
         var wrong = await Scan(first, used.QrToken!);
         Assert.Equal(ScanResult.WrongTrip, wrong.Result);
         Assert.Null(wrong.Ticket);
@@ -261,17 +279,17 @@ public sealed partial class TransportTests : IAsyncLifetime
         }
         await Task.WhenAll(Run<TicketService, bool>(CancelTrip), Run<TicketService, bool>(CancelTrip));
         Assert.Equal(ScanResult.Cancelled, (await Scan(second, issued.QrToken!)).Result);
-        Assert.Equal("SalesClosed", await Outcome(Buy(bob, Request(second, "new"))));
+        Assert.Equal("SalesClosed", await Outcome(Buy(bob, second, "new")));
         Assert.Equal(5, await Run<AppDbContext, int>(db => db.TicketScans.CountAsync()));
         Assert.Equal(1, await Run<AppDbContext, int>(db => db.Tickets.CountAsync(t => t.Status == TicketStatus.Used)));
-        Assert.Equal(7.50m, await Run<AppDbContext, decimal>(db => db.WalletTransactions.Select(t => t.Amount).SingleAsync()));
+        Assert.Equal(7.50m, await Run<AppDbContext, decimal>(db => db.Refunds.Select(t => t.Amount).SingleAsync()));
     }
 
     [PostgresFact]
     public async Task ManifestIncludesEmptyTerminalsAndExcludesCancelledPassengers()
     {
-        var ticket = await Buy(alice, Request(second, "one"));
-        await Buy(bob, Request(second, "two"));
+        var ticket = await Buy(alice, second, "one");
+        await Buy(bob, second, "two");
         await Cancel(ticket.Id);
         var stops = await Run<TripOperations, List<ManifestStop>>(s => s.Manifest(owner, second, default));
         Assert.Equal(Enumerable.Range(0, 6), stops.Select(s => s.StopOrder));

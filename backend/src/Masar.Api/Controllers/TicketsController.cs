@@ -8,10 +8,6 @@ namespace Masar.Api.Controllers;
 [Route("api/v1/tickets")]
 public sealed class TicketsController(TicketService service) : ApiController
 {
-    [HttpPost("purchase")]
-    public Task<TicketView> Purchase(PurchaseRequest request, CancellationToken ct) =>
-        service.Purchase(UserId, request, ct);
-
     [HttpGet]
     public Task<List<TicketView>> List(CancellationToken ct) => service.Tickets(UserId, ct);
 
@@ -30,7 +26,7 @@ public sealed class TicketsController(TicketService service) : ApiController
         return File(png, "image/png");
     }
 
-    [EndpointDescription("Cancel an unused issued ticket before departure within the configured window (30 minutes by default, inclusive). The full payment is refunded to the wallet.")]
+    [EndpointDescription("Cancel an issued ticket by its configured cancellation deadline. Creates a pending refund for administrative processing.")]
     [HttpPost("{id:int}/cancel")]
     public Task<TicketView> Cancel(int id, CancellationToken ct) => service.Cancel(UserId, id, ct);
 }

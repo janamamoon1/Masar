@@ -1,5 +1,7 @@
 # Backend 1 — Group 3: Users and administration
 
+See [role and endpoint contracts](API-CONTRACT.md) and [first administrator and demo setup](DEMO.md). The demo command is separate from initial administrator provisioning. Neither command is an HTTP operation.
+
 All paths are relative to `/api/v1`. The application remains one API with integer
 IDs, existing ASP.NET Core Identity, existing JWT login, PostgreSQL and EF Core.
 Group 1 catalog and Group 2 route/trip APIs and Backend 2 ticketing contracts
@@ -40,7 +42,7 @@ usernames remain valid. Identity normalizes the username and email. Both have
 database uniqueness guarantees, and duplicate normalized email is checked even
 for legacy non-email usernames. Phone numbers are not unique or verified; email
 verification is not part of this approved MVP. The new Identity user, role
-membership, Student row and zero-balance Wallet row are all committed in one
+membership and Student row are committed in one
 transaction. No initial ledger entry or monetary transaction is created.
 A duplicate returns 409 DuplicateAccount; invalid input, a weak Identity
 password or unavailable university returns 400.
@@ -82,9 +84,8 @@ whole role set. Admin can explicitly grant or remove Admin; unknown and duplicat
 roles fail. An empty array is allowed only for accounts without a student profile;
 Student can be assigned only to a user with a Student profile and cannot be
 removed while the profile exists. This preserves existing record-based student
-ownership and avoids inconsistent roles. Existing operational fleet/scan access
-remains based on actual bus membership/ownership and explicit trip assignments,
-not on role names alone; manage those assignments through the existing fleet APIs.
+ownership and avoids inconsistent roles. Scanning requires the matching BusOwner or BusStaff role, actual bus ownership or membership
+and explicit assignment to that trip. Manage assignments through the fleet APIs.
 Role changes do not silently remove assignments or historical relationships.
 
 ## Security and lifecycle
@@ -123,14 +124,14 @@ Role changes do not silently remove assignments or historical relationships.
 
 Apply the reviewed migrations to the **intended** database first. Set
 `BootstrapAdmin:Email`, `BootstrapAdmin:PhoneNumber`, `BootstrapAdmin:Password`
-using Development User Secrets or the environment/managed secret store
+using Development User Secrets (explicitly select Development locally with no launch profile) or the environment/managed secret store
 (`BootstrapAdmin__Email`, `BootstrapAdmin__PhoneNumber`, `BootstrapAdmin__Password`).
 Do not put credentials in command-line arguments, files tracked by Git, or
 shell history. Configure the same connection and JWT key as the intended API.
 From backend:
 
 ```sh
-dotnet run --project src/Masar.Api -- --provision-admin
+dotnet run --no-launch-profile --project src/Masar.Api -- --provision-admin
 ```
 
 The command creates an initial Identity account with Admin only and exits;
@@ -142,43 +143,47 @@ an Admin, use the normal protected administration APIs.
 
 ## Administrative read API
 
-All routes below require Admin. There is no administrative financial write
-operation. GET list endpoints return Group 2's page contract:
+All routes below require Admin. The only refund action is an explicit simulation. GET list endpoints return Group 2's page contract:
 `{"items":[...],"pageNumber":1,"pageSize":20,"hasMore":false}`.
 Pages begin at 1, default size 20, max 100. Each list is sorted newest first
-(timestamp then ID descending). All support optional `from` (inclusive) and
+(timestamp then ID descending). All except refunds support optional `from` (inclusive) and
 `to` (exclusive) timestamps, with explicit UTC or offset recommended; the
 service normalizes to UTC and rejects invalid ranges.
 
 | GET list path | Additional filters | GET one |
 | --- | --- | --- |
 | /admin/tickets | studentId, tripId, status | /admin/tickets/{id} |
-| /admin/payments | studentId, tripId, status, method | /admin/payments/{id} |
+| /admin/payments | studentId, tripId, status | /admin/payments/{id} |
 | /admin/ticket-scans | ticketId, tripId, staffId, result | /admin/ticket-scans/{id} |
-| /admin/wallet-transactions | studentId, paymentId, kind | /admin/wallet-transactions/{id} |
+| /admin/refunds | studentId, tripId, status | /admin/refunds/{id} |
 | /admin/audit-logs | actorId, subjectUserId, resourceId, action (exact) | /admin/audit-logs/{id} |
+
+The two admin ticket-scans routes also require BusOwner and filter to owned, explicitly
+assigned trips. Owners without Admin use `GET /staff/trips/{id}/scans`. Admin dashboard
+counts remain aggregate only.
 
 List dates correspond to issuedAt, createdAt, scannedAt, createdAt and
 createdAt respectively. Use existing enum strings as documented in TICKETING.md.
 Missing details return 404. Ticket DTO includes IDs of student, trip, payment,
 boarding/alighting route stops, fare, status and issue/use/cancellation times.
-Payment DTO includes IDs, ticket ID if present, method, amount, status, times
+Payment DTO includes IDs, booking and ticket IDs when present, amount, status, times
 and failure code. Scan DTO includes optional ticket ID, trip and staff IDs,
-result and scan time. Wallet transaction DTO includes student/payment IDs,
-kind, amount, balanceAfter and createdAt. Audit DTO includes actor, resource,
+result and scan time. Ticket and payment views include student name, ticket number, fare or ticket price,
+payment status and refund details. Refunds include the original amount, creation time,
+status, processing administrator and completion time. Filter by Pending or Refunded.
+Use `POST /admin/refunds/{id}/mock-refund` with no body to complete a pending refund.
+See [ticketing](TICKETING.md) for the two cancellation paths. Audit DTO includes actor, resource,
 optional subject, action and createdAt. No QR token/hash/protected token,
 password/hash/stamp, bearer token or payment idempotency key is exposed.
 
 `GET /admin/dashboard` returns users, activeUsers, students, activeBuses,
-trips, tickets, payments, scans, walletTransactions and auditLogs. The four
+trips, tickets, payments, scans, refunds and auditLogs. The five
 status/result arrays have entries `{"status":"...","count":0}` including
 zero categories; counts are from one consistent snapshot, not a revenue
 or settlement report.
 
-`GET /admin/settings` returns `{"cancellationWindowMinutes":30}` for the
-default singleton setting (actual stored value). This is inspection-only;
-the approved 30-minute cancellation behavior and the existing rule requiring
-cancellation before departure are unchanged.
+`GET /admin/settings` and `PUT /admin/settings` read and replace all five minute values.
+See [ticketing](TICKETING.md#timing-and-security) for defaults, validation and snapshot behavior.
 
 ## Migration and testing
 
@@ -193,7 +198,7 @@ was applied to a developer database during implementation.
 Run restore, build and tests from backend. Set MASAR_TEST_CONNECTION using a
 **dedicated test database** when possible. Each PostgreSQL test creates and
 drops its own independently named schema. The tests cover registration
-(including concurrent duplicates and injected wallet failure), profile
+(including concurrent duplicates and injected student insert failure), profile
 ownership and protected fields, administrative auth and session invalidation,
 last-administrator concurrency, bootstrap, and redacted paginated reads.
 AdministrationQueryTests additionally check real PostgreSQL SQL translation,

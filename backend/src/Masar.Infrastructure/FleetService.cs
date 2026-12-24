@@ -144,7 +144,7 @@ public sealed class FleetService(AppDbContext db, TimeProvider clock)
     }
 
     public Task<List<Assignment>> Assignments(int userId, CancellationToken ct) =>
-        db.Trips.Where(t => db.TripStaff.Any(s => s.TripId == t.Id && s.UserId == userId))
+        db.OperatorTrips(userId)
             .OrderBy(t => t.DepartureAt)
             .Select(t => new Assignment(t.Id, t.BusId, t.RouteId, t.DepartureAt, t.Status)).ToListAsync(ct);
 }

@@ -1,8 +1,14 @@
 # MASAR backend
 
-MASAR MVP v2 sells scheduled university bus tickets through one controller-based ASP.NET Core API. The legacy taxi matching description in the root README predates this model. See the [Backend 2 integration guide](TICKETING.md) and [glossary](GLOSSARY.md). Public liveness and Development documentation can start without a database or credentials.
+## Final MVP handoff · 25 December 2026
 
-The [ticketing guide](TICKETING.md) covers the confirmed 30-minute student cancellation policy, online single-use QR verification without time limits, the staff scan response and the InitialCreate baseline. Use a fresh database for the integer-ID schema. Keep any existing UUID-based developer database separate.
+Start with the [engineering handoff and acceptance matrix](HANDOFF.md), [complete frontend contract](API-CONTRACT.md), [isolated demo runbook](DEMO.md) and [management report](COMPLETION.md). The latest migration is `20261224214758_ConfigurableTicketWindows`. Keep the demo and integration databases separate.
+
+Use `Demo` with explicit `MockPayment__Enabled=true` for the approved demonstration. Staging and Production reject both mock financial actions. Use `--no-launch-profile` or the published executable for deployment. The local HTTP launch profile selects Development.
+
+MASAR MVP v2 sells scheduled university bus tickets through one controller-based ASP.NET Core API. See the [Backend 2 integration guide](TICKETING.md) and [glossary](GLOSSARY.md). Public liveness and Development documentation can start without a database or credentials.
+
+The [ticketing guide](TICKETING.md) covers temporary reservations, mock payments, configurable cancellation and booking deadlines, pending refunds, time-limited single-use QR verification, the staff scan response and the InitialCreate baseline. Use a fresh database for the integer-ID schema. Keep any existing UUID-based developer database separate.
 
 The [Arabic Backend 2 study guide](BACKEND2-GUIDE-AR.md) walks through the source files, Scalar scenarios, and integration with Backend 1.
 
@@ -108,8 +114,7 @@ The fixture creates and drops a unique PostgreSQL schema for each test. It tests
 
 ## Routes and trip scheduling (Backend 1 — Group 2)
 
-All paths below are relative to `/api/v1`. Existing catalog, fleet, ticketing, payment,
-wallet, staff and QR contracts remain in place; see [TICKETING.md](TICKETING.md).
+All paths below are relative to `/api/v1`. For live booking, payment, refund, staff and QR contracts see [TICKETING.md](TICKETING.md).
 
 | Access | Method | Path | Response |
 | --- | --- | --- | --- |
@@ -125,7 +130,7 @@ wallet, staff and QR contracts remain in place; see [TICKETING.md](TICKETING.md)
 | Admin | PUT | `/admin/trips/{id}` | Replace future scheduled trip details if history permits |
 | Admin | POST | `/admin/trips/{id}/start` | Scheduled → InProgress |
 | Admin | POST | `/admin/trips/{id}/complete` | InProgress → Completed, no refunds |
-| Admin | POST | `/admin/trips/{id}/cancel` | Existing cancellation including its pre-departure rule and refunds |
+| Admin | POST | `/admin/trips/{id}/cancel` | Cancel before departure and queue refunds |
 | Admin | GET, PUT | `/admin/trips/{id}/staff` | Existing staff assignment contract |
 | Student | GET | `/routes` | Active routes with active catalog parents/stops |
 | Student | GET | `/routes/{id}` | Active route and ordered stops |
@@ -187,16 +192,16 @@ and fits numeric(18,2) without rounding. Omit capacity to snapshot the bus capac
 capacity may be lower, never higher. Omitted capacity on update preserves the snapshot if the
 bus is unchanged, or copies the new bus capacity on reassignment. A trip begins with zero
 occupied seats. Fleet edits do not rewrite snapshots. Trip details provide route/university,
-direction, bus name/plate, departure/arrival, fare, capacity, occupied/available seats, status
-and `isBookable`. User-facing prices come from the trip snapshot, not the purchase request.
+direction, bus name/plate, departure/arrival, fare, capacity, occupied, reserved and available seats, status
+and `isBookable`. Booking captures the scheduled fare. Payment uses that stored fare.
 
 Edits must be to future Scheduled trips; changes to route, bus, time, fare or capacity are
-rejected after any payment attempt, ticket, scan or occupied seat. An explicitly supplied
+rejected during an active hold or after any payment attempt, ticket, scan or occupied seat. An explicitly supplied
 legacy arrival time is allowed when all other information stays unchanged and validation
 succeeds. Clear staff assignments before changing buses. Start and complete are explicit Admin
 operations, not scheduled jobs: start may occur early or late and blocks new purchases;
-completion does not change ticket/payment/wallet records. Starting one trip is rejected if
-another trip for the bus is currently InProgress. Existing QR time-independent policy remains.
+completion does not change ticket, payment or refund records. Starting one trip is rejected if
+another trip for the bus is currently InProgress. Only Scheduled and InProgress trips inside the ticket’s QR window can accept a scan.
 
 ### Concurrency and deployment
 
@@ -240,4 +245,4 @@ without connecting to a database. Run the complete suite for regressions.
 See [Users and administration API contracts](USERS-ADMINISTRATION.md) for
 atomic student registration, self-service profiles, admin user provisioning,
 activation and role management, initial Admin bootstrap, paginated operational
-reads, dashboard, settings inspection, additive migration and test instructions.
+reads, dashboard, settings management, additive migration and test instructions.

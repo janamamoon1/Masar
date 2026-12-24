@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Masar.Api.Controllers;
 
@@ -19,7 +20,9 @@ public sealed record LoginRequest(string UserName, string Password)
 public sealed class AuthController(AccessTokens tokens) : ControllerBase
 {
     [AllowAnonymous]
+    [EnableRateLimiting("register")]
     [HttpPost("register")]
+    [ProducesResponseType<StudentProfileView>(StatusCodes.Status201Created)]
     public async Task<ActionResult<StudentProfileView>> Register(RegisterStudentRequest request,
         [FromServices] UserService service, CancellationToken ct)
     {
@@ -28,11 +31,14 @@ public sealed class AuthController(AccessTokens tokens) : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("login")]
     [HttpPost("login")]
     public async Task<ActionResult<AccessToken>> Login(LoginRequest request, CancellationToken ct)
     {
         if (!tokens.Enabled)
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        if (request.UserName.Contains('\0'))
+            return BadRequest();
         var signIn = HttpContext.RequestServices.GetRequiredService<SignInManager<IdentityUser<int>>>();
         var user = await signIn.UserManager.FindByNameAsync(request.UserName);
         if (user?.SecurityStamp == null || user.TwoFactorEnabled ||

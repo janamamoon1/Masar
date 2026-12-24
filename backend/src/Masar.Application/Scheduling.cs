@@ -15,7 +15,7 @@ public sealed record ScheduleTripRequest(int RouteId, int BusId, DateTimeOffset 
     DateTimeOffset ArrivalAt, decimal Fare, int? Capacity = null);
 public sealed record TripView(int Id, int RouteId, string? RouteName, int UniversityId, Direction Direction,
     int BusId, string? BusName, string BusPlateNumber, DateTimeOffset DepartureAt, DateTimeOffset? ArrivalAt,
-    decimal Fare, int Capacity, int OccupiedSeats, int AvailableSeats, TripStatus Status, bool IsBookable);
+    decimal Fare, int Capacity, int OccupiedSeats, int AvailableSeats, TripStatus Status, bool IsBookable, int ReservedSeats);
 public sealed record TripStopView(int RouteStopId, int StopId, string StopName, int StopOrder,
     int ArrivalOffsetMinutes, DateTimeOffset ExpectedArrivalAt, bool CanBoard, bool CanAlight);
 public sealed record Page<T>(List<T> Items, int PageNumber, int PageSize, bool HasMore);

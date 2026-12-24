@@ -16,6 +16,7 @@ public sealed class CitiesController(CatalogService catalog) : ApiController
     public Task<CityView> Details(int id, CancellationToken ct) => catalog.CityDetails(id, ct);
 
     [HttpPost]
+    [ProducesResponseType<CityView>(StatusCodes.Status201Created)]
     public async Task<ActionResult<CityView>> Create(CatalogNameRequest request, CancellationToken ct)
     {
         var item = await catalog.SaveCity(null, request, ct);
@@ -27,6 +28,7 @@ public sealed class CitiesController(CatalogService catalog) : ApiController
         catalog.SaveCity(id, request, ct);
 
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Deactivate(int id, CancellationToken ct)
     {
         await catalog.DeactivateCity(id, ct);

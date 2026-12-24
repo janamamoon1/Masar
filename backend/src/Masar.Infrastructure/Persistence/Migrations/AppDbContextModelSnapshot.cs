@@ -57,6 +57,64 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("Masar.Domain.Booking", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AlightingRouteStopId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BoardingRouteStopId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Fare")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTimeOffset?>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SalesLeadMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30);
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TripId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlightingRouteStopId");
+
+                    b.HasIndex("BoardingRouteStopId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("TripId", "ExpiresAt")
+                        .HasFilter("\"PaidAt\" IS NULL AND \"ReleasedAt\" IS NULL");
+
+                    b.ToTable("Bookings", t =>
+                        {
+                            t.HasCheckConstraint("CK_Booking", "\"BoardingRouteStopId\" <> \"AlightingRouteStopId\" AND \"Fare\" > 0 AND\n\"ExpiresAt\" > \"CreatedAt\" AND \"SalesLeadMinutes\" >= 0 AND\n(\"PaidAt\" IS NULL OR (\"ReleasedAt\" IS NULL AND \"PaidAt\" >= \"CreatedAt\" AND \"PaidAt\" < \"ExpiresAt\"))");
+                        });
+                });
+
             modelBuilder.Entity("Masar.Domain.Bus", b =>
                 {
                     b.Property<int>("Id")
@@ -158,6 +216,9 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<int>("BoardingRouteStopId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("BookingId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -194,6 +255,10 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BoardingRouteStopId");
 
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Succeeded'");
+
                     b.HasIndex("TripId");
 
                     b.HasIndex("StudentId", "CreatedAt");
@@ -204,6 +269,50 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.ToTable("Payments", t =>
                         {
                             t.HasCheckConstraint("CK_Payment", "\"Amount\" > 0 AND \"Method\" IN ('Mock','InternalWallet') AND\n((\"Status\" = 'Failed' AND \"FailureCode\" IS NOT NULL AND \"RefundedAt\" IS NULL)\nOR (\"Status\" = 'Succeeded' AND \"FailureCode\" IS NULL AND \"RefundedAt\" IS NULL)\nOR (\"Status\" = 'Refunded' AND \"FailureCode\" IS NULL AND \"RefundedAt\" IS NOT NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("Masar.Domain.Refund", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PaymentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ProcessedById")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("RefundedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentId")
+                        .IsUnique();
+
+                    b.HasIndex("ProcessedById");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("Refunds", t =>
+                        {
+                            t.HasCheckConstraint("CK_Refund", "\"Amount\" > 0 AND (\n(\"Status\" = 'Pending' AND \"ProcessedById\" IS NULL AND \"RefundedAt\" IS NULL) OR\n(\"Status\" = 'Refunded' AND \"ProcessedById\" IS NOT NULL AND \"RefundedAt\" IS NOT NULL\n    AND \"RefundedAt\" >= \"CreatedAt\"))");
                         });
                 });
 
@@ -358,21 +467,41 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("integer");
 
+                    b.Property<int>("CancellationLeadMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<int>("CancellationWindowMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HoldMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("QrClosingMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("QrOpeningMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SalesLeadMinutes")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
                     b.ToTable("SystemSettings", t =>
                         {
-                            t.HasCheckConstraint("CK_Settings", "\"Id\" = 1 AND \"CancellationWindowMinutes\" >= 0");
+                            t.HasCheckConstraint("CK_Settings", "\"Id\" = 1 AND \"CancellationWindowMinutes\" >= 0 AND \"HoldMinutes\" > 0 AND\n\"SalesLeadMinutes\" >= 0 AND \"CancellationLeadMinutes\" >= 0 AND\n\"QrOpeningMinutes\" >= 0 AND \"QrClosingMinutes\" >= 0 AND (\"QrOpeningMinutes\" > 0 OR \"QrClosingMinutes\" > 0)");
                         });
 
                     b.HasData(
                         new
                         {
                             Id = 1,
-                            CancellationWindowMinutes = 30
+                            CancellationLeadMinutes = 120,
+                            CancellationWindowMinutes = 30,
+                            HoldMinutes = 10,
+                            QrClosingMinutes = 30,
+                            QrOpeningMinutes = 60,
+                            SalesLeadMinutes = 30
                         });
                 });
 
@@ -390,6 +519,11 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<int>("BoardingRouteStopId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("CancellationLeadMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(120);
+
                     b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -406,6 +540,16 @@ namespace Masar.Infrastructure.Persistence.Migrations
                     b.Property<string>("ProtectedToken")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<int>("QrClosingMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30);
+
+                    b.Property<int>("QrOpeningMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(60);
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -875,6 +1019,33 @@ namespace Masar.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Masar.Domain.Booking", b =>
+                {
+                    b.HasOne("Masar.Domain.RouteStop", null)
+                        .WithMany()
+                        .HasForeignKey("AlightingRouteStopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Masar.Domain.RouteStop", null)
+                        .WithMany()
+                        .HasForeignKey("BoardingRouteStopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Masar.Domain.Student", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Masar.Domain.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Masar.Domain.Bus", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
@@ -913,7 +1084,12 @@ namespace Masar.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Masar.Domain.Student", null)
+                    b.HasOne("Masar.Domain.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Masar.Domain.Student", "Student")
                         .WithMany()
                         .HasForeignKey("StudentId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -924,6 +1100,24 @@ namespace Masar.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TripId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Masar.Domain.Refund", b =>
+                {
+                    b.HasOne("Masar.Domain.Payment", "Payment")
+                        .WithOne("Refund")
+                        .HasForeignKey("Masar.Domain.Refund", "PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<int>", null)
+                        .WithMany()
+                        .HasForeignKey("ProcessedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Payment");
                 });
 
             modelBuilder.Entity("Masar.Domain.Route", b =>
@@ -1149,6 +1343,8 @@ namespace Masar.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Masar.Domain.Payment", b =>
                 {
+                    b.Navigation("Refund");
+
                     b.Navigation("Ticket");
                 });
 #pragma warning restore 612, 618

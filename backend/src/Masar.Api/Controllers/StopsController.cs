@@ -16,6 +16,7 @@ public sealed class StopsController(CatalogService catalog) : ApiController
     public Task<StopView> Details(int id, CancellationToken ct) => catalog.StopDetails(id, ct);
 
     [HttpPost]
+    [ProducesResponseType<StopView>(StatusCodes.Status201Created)]
     public async Task<ActionResult<StopView>> Create(StopRequest request, CancellationToken ct)
     {
         var item = await catalog.SaveStop(null, request, ct);
@@ -27,6 +28,7 @@ public sealed class StopsController(CatalogService catalog) : ApiController
         catalog.SaveStop(id, request, ct);
 
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Deactivate(int id, CancellationToken ct)
     {
         await catalog.DeactivateStop(id, ct);

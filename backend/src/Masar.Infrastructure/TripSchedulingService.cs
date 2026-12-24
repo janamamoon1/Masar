@@ -13,20 +13,16 @@ public sealed class TripSchedulingService(AppDbContext db, RouteService routes, 
         if ((direction.HasValue && !Enum.IsDefined(direction.Value)) || (status.HasValue && !Enum.IsDefined(status.Value)))
             throw new RuleException("InvalidTripFilter", ErrorKind.Invalid);
         var now = clock.GetUtcNow();
-        var availableRoutes = db.AvailableRoutes();
         var query = db.Trips.AsNoTracking().Where(t =>
             (!universityId.HasValue || t.Route.UniversityId == universityId) &&
             (!routeId.HasValue || t.RouteId == routeId) && (!direction.HasValue || t.Route.Direction == direction) &&
             (!status.HasValue || t.Status == status));
-        if (student)
-            query = query.Where(t => t.Status == TripStatus.Scheduled && t.DepartureAt > now &&
-                t.OccupiedSeats < t.Capacity && t.Bus.IsActive && availableRoutes.Any(r => r.Id == t.RouteId));
         if (travelDate.HasValue)
         {
             var (start, end) = TravelDay(travelDate.Value);
             query = query.Where(t => t.DepartureAt >= start && t.DepartureAt < end);
         }
-        return Project(query.OrderBy(t => t.DepartureAt).ThenBy(t => t.Id), now).ReadPage(page, pageSize, ct);
+        return Project(query.OrderBy(t => t.DepartureAt).ThenBy(t => t.Id), now, student).ReadPage(page, pageSize, ct);
     }
 
     public async Task<TripView> Details(int id, CancellationToken ct) =>
@@ -53,14 +49,21 @@ public sealed class TripSchedulingService(AppDbContext db, RouteService routes, 
             trip.Direction == Direction.Outbound ? s.UniversityId == trip.UniversityId && index > 0 : firstCampus >= 0 && index > firstCampus)).ToList();
     }
 
-    private IQueryable<TripView> Project(IQueryable<Trip> query, DateTimeOffset now)
+    private IQueryable<TripView> Project(IQueryable<Trip> query, DateTimeOffset now, bool onlyBookable = false)
     {
         var availableRoutes = db.AvailableRoutes();
-        return query.Select(t => new TripView(t.Id, t.RouteId, t.Route.Name, t.Route.UniversityId, t.Route.Direction,
-            t.BusId, t.Bus.Name, t.Bus.PlateNumber, t.DepartureAt, t.ArrivalAt, t.Fare, t.Capacity,
-            t.OccupiedSeats, t.Capacity - t.OccupiedSeats, t.Status,
-            t.Status == TripStatus.Scheduled && t.DepartureAt > now && t.OccupiedSeats < t.Capacity &&
-                t.Bus.IsActive && availableRoutes.Any(r => r.Id == t.RouteId)));
+        var holds = db.ActiveBookings(now);
+        var trips = from t in query
+                    from settings in db.SystemSettings.Where(s => s.Id == 1)
+                    let reserved = holds.Count(b => b.TripId == t.Id)
+                    let available = t.Capacity - t.OccupiedSeats - reserved
+                    let bookable = t.Status == TripStatus.Scheduled && t.DepartureAt > now.AddMinutes(settings.SalesLeadMinutes) && available > 0 &&
+                        t.Bus.IsActive && availableRoutes.Any(r => r.Id == t.RouteId)
+                    where !onlyBookable || bookable
+                    select new TripView(t.Id, t.RouteId, t.Route.Name, t.Route.UniversityId, t.Route.Direction,
+                        t.BusId, t.Bus.Name, t.Bus.PlateNumber, t.DepartureAt, t.ArrivalAt, t.Fare, t.Capacity,
+                        t.OccupiedSeats, available, t.Status, bookable, reserved);
+        return trips;
     }
 
     public async Task<TripView> Save(int actor, int? id, ScheduleTripRequest request, CancellationToken ct)
@@ -106,7 +109,8 @@ public sealed class TripSchedulingService(AppDbContext db, RouteService routes, 
             // Only explicit legacy end-time completion may be made without changing issued details.
             var changed = trip.RouteId != route.Id || trip.BusId != bus.Id || trip.DepartureAt != departure ||
                 trip.Capacity != capacity || trip.Fare != request.Fare || (trip.ArrivalAt.HasValue && trip.ArrivalAt != arrival);
-            if (changed && (trip.OccupiedSeats != 0 || await db.Payments.AnyAsync(p => p.TripId == trip.Id, ct) ||
+            if (changed && (trip.OccupiedSeats != 0 || await db.ActiveBookings(clock.GetUtcNow()).AnyAsync(b => b.TripId == trip.Id, ct) ||
+                await db.Payments.AnyAsync(p => p.TripId == trip.Id, ct) ||
                 await db.Tickets.AnyAsync(t => t.TripId == trip.Id, ct) || await db.TicketScans.AnyAsync(s => s.TripId == trip.Id, ct)))
                 throw new RuleException("TripHasHistory");
             if (trip.BusId != bus.Id && await db.TripStaff.AnyAsync(s => s.TripId == trip.Id, ct))
@@ -157,6 +161,8 @@ public sealed class TripSchedulingService(AppDbContext db, RouteService routes, 
         if (target == TripStatus.InProgress && await db.Trips.AnyAsync(t => t.BusId == currentBus &&
             t.Id != id && t.Status == TripStatus.InProgress, ct))
             throw new RuleException("BusAlreadyInProgress");
+        if (target == TripStatus.InProgress)
+            await db.ReleaseBookings(id, clock.GetUtcNow(), ct);
         trip.Status = target;
         db.Audit(actor, target == TripStatus.InProgress ? "TripStarted" : "TripCompleted", id, clock.GetUtcNow());
         await db.SaveChangesAsync(ct);

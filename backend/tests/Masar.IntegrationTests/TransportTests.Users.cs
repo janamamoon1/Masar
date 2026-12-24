@@ -58,7 +58,7 @@ public sealed partial class TransportTests
     }
 
     [PostgresFact]
-    public async Task StudentRegistrationCreatesIdentityProfileAndWalletAndPreventsDuplicates()
+    public async Task StudentRegistrationCreatesIdentityProfileWithoutWalletAndPreventsDuplicates()
     {
         using var client = PublicClient();
         var request = await StudentRequest();
@@ -66,8 +66,6 @@ public sealed partial class TransportTests
         Assert.Equal("New Student", profile.FullName);
         Assert.Equal(request.UniversityId, profile.UniversityId);
         Assert.True(profile.UserId > 0 && profile.Id > 0);
-        Assert.Equal(0m, await Run<AppDbContext, decimal>(db => db.Wallets.Where(w => w.StudentId == profile.Id)
-            .Select(w => w.Balance).SingleAsync()));
         await Run<UserManager<IdentityUser<int>>, bool>(async manager =>
         {
             var user = (await manager.FindByIdAsync(profile.UserId.ToString()))!;
@@ -80,7 +78,7 @@ public sealed partial class TransportTests
         using var duplicate = await client.PostAsJsonAsync("auth/register", request with { Email = request.Email.ToUpperInvariant() });
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
         Assert.Equal(3, await Run<AppDbContext, int>(db => db.Students.CountAsync()));
-        Assert.Equal(1, await Run<AppDbContext, int>(db => db.Wallets.CountAsync()));
+        Assert.Equal(0, await Run<AppDbContext, int>(db => db.Wallets.CountAsync()));
     }
 
     [PostgresFact]
@@ -97,7 +95,7 @@ public sealed partial class TransportTests
             Assert.Equal(1, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
             Assert.Equal(4, await Run<AppDbContext, int>(db => db.Users.CountAsync()));
             Assert.Equal(3, await Run<AppDbContext, int>(db => db.Students.CountAsync()));
-            Assert.Equal(1, await Run<AppDbContext, int>(db => db.Wallets.CountAsync()));
+            Assert.Equal(0, await Run<AppDbContext, int>(db => db.Wallets.CountAsync()));
         }
         finally { foreach (var response in responses) response.Dispose(); }
     }
@@ -125,12 +123,12 @@ public sealed partial class TransportTests
     }
 
     [PostgresFact]
-    public async Task RegistrationRollsBackIdentityRoleAndProfileWhenWalletWriteFails()
+    public async Task RegistrationRollsBackIdentityRoleAndProfileWhenStudentWriteFails()
     {
         var request = await StudentRequest();
         // Fault injection only in this fixture's disposable schema.
         await Run<AppDbContext, int>(db => db.Database.ExecuteSqlRawAsync(
-            """ALTER TABLE "Wallets" ADD CONSTRAINT "Test_RejectWallet" CHECK (false)"""));
+            """ALTER TABLE "Students" ADD CONSTRAINT "Test_RejectStudent" CHECK (false) NOT VALID"""));
         await Assert.ThrowsAsync<DbUpdateException>(() =>
             Run<UserService, StudentProfileView>(service => service.Register(request, default)));
         Assert.Equal(3, await Run<AppDbContext, int>(db => db.Users.CountAsync()));
@@ -181,7 +179,7 @@ public sealed partial class TransportTests
         using var student = await Login(alice);
         using var admin = await Login(owner);
         using var anonymous = PublicClient();
-        foreach (var path in new[] { "users", "tickets", "payments", "ticket-scans", "wallet-transactions", "audit-logs", "dashboard", "settings" })
+        foreach (var path in new[] { "users", "tickets", "payments", "ticket-scans", "refunds", "audit-logs", "dashboard", "settings" })
         {
             Assert.Equal(HttpStatusCode.Forbidden, (await student.GetAsync("admin/" + path)).StatusCode);
             Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("admin/" + path)).StatusCode);
@@ -271,21 +269,25 @@ public sealed partial class TransportTests
     [PostgresFact]
     public async Task AdministrationReadsFilteredOperationsWithoutSecretsAndPreservesCancellationSettings()
     {
-        var paid = await Buy(alice, Request(first, "private-attempt-key"));
-        var cancelled = await Buy(bob, Request(second, "private-attempt-key-2"));
+        var paid = await Buy(alice, first, "private-attempt-key");
+        var cancelled = await Buy(bob, second, "private-attempt-key-2");
         await Run<TicketService, TicketView>(s => s.Cancel(bob, cancelled.Id, default));
+        clock.Now = clock.Now.AddHours(2);
         Assert.Equal(ScanResult.Valid, (await Scan(first, paid.QrToken!)).Result);
         using var admin = await Login(owner);
         var tickets = (await admin.GetFromJsonAsync<Page<AdminTicketView>>($"admin/tickets?tripId={first}&status=Used", Json))!;
         var ticket = Assert.Single(tickets.Items);
         Assert.Equal(paid.Id, ticket.Id);
-        var payments = (await admin.GetFromJsonAsync<Page<AdminPaymentView>>($"admin/payments?tripId={second}&status=Refunded&method=Mock", Json))!;
+        var payments = (await admin.GetFromJsonAsync<Page<AdminPaymentView>>($"admin/payments?tripId={second}&status=Succeeded", Json))!;
         var payment = Assert.Single(payments.Items);
         Assert.Equal(cancelled.PaymentId, payment.Id);
         var scans = (await admin.GetFromJsonAsync<Page<AdminScanView>>($"admin/ticket-scans?ticketId={paid.Id}&result=Valid", Json))!;
         var scan = Assert.Single(scans.Items);
-        var wallet = (await admin.GetFromJsonAsync<Page<AdminWalletTransactionView>>($"admin/wallet-transactions?paymentId={payment.Id}&kind=Refund", Json))!;
-        var entry = Assert.Single(wallet.Items);
+        Assert.Equal(RefundStatus.Pending, payment.RefundStatus);
+        Assert.Equal("Bob Ali", payment.StudentName);
+        Assert.Equal(cancelled.Fare, payment.RefundAmount);
+        var refunds = (await admin.GetFromJsonAsync<Page<AdminRefundView>>($"admin/refunds?tripId={second}&status=Pending", Json))!;
+        var entry = Assert.Single(refunds.Items);
         Assert.Equal(cancelled.Fare, entry.Amount);
         var audits = (await admin.GetFromJsonAsync<Page<AdminAuditView>>("admin/audit-logs?action=TicketIssued&pageSize=1", Json))!;
         Assert.True(audits.HasMore);
@@ -294,10 +296,10 @@ public sealed partial class TransportTests
         Assert.Equal(2, dashboard.Students);
         Assert.Equal(1, dashboard.Tickets.Single(t => t.Status == TicketStatus.Used).Count);
         Assert.Equal(1, dashboard.Tickets.Single(t => t.Status == TicketStatus.Cancelled).Count);
-        Assert.Equal(1, dashboard.WalletTransactions);
-        Assert.Equal(30, (await admin.GetFromJsonAsync<SystemSettingsView>("admin/settings"))!.CancellationWindowMinutes);
+        Assert.Equal(1, dashboard.Refunds.Single(r => r.Status == RefundStatus.Pending).Count);
+        Assert.Equal(new SystemSettingsView(120, 30, 10, 60, 30), await admin.GetFromJsonAsync<SystemSettingsView>("admin/settings"));
         foreach (var path in new[] { "tickets", $"tickets/{ticket.Id}", "payments", $"payments/{payment.Id}",
-            "ticket-scans", $"ticket-scans/{scan.Id}", "wallet-transactions", $"wallet-transactions/{entry.Id}",
+            "ticket-scans", $"ticket-scans/{scan.Id}", "refunds", $"refunds/{entry.Id}",
             "audit-logs", $"audit-logs/{audit.Id}", "dashboard", "settings" })
         {
             using var response = await admin.GetAsync("admin/" + path);

@@ -18,11 +18,11 @@ public sealed class ApiAccessTests
         using var client = factory.CreateClient();
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/openapi/v1.json")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/scalar/v1")).StatusCode);
-        foreach (var path in new[] { "admin/buses", "wallet", "payments", "tickets", "staff/trips",
-            "admin/universities", "admin/cities", "admin/stops", "catalog/cities", "catalog/stops", "admin/routes", "admin/trips", "routes", "trips", "trips/1/stops", "students/me", "admin/users", "admin/tickets", "admin/payments", "admin/ticket-scans", "admin/wallet-transactions", "admin/audit-logs", "admin/dashboard", "admin/settings" })
+        foreach (var path in new[] { "admin/buses", "payments", "tickets", "staff/trips",
+            "admin/universities", "admin/cities", "admin/stops", "catalog/cities", "catalog/stops", "admin/routes", "admin/trips", "routes", "trips", "trips/1/stops", "students/me", "admin/users", "admin/tickets", "admin/payments", "admin/ticket-scans", "admin/refunds", "admin/audit-logs", "admin/dashboard", "admin/settings" })
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/api/v1/{path}")).StatusCode);
 
-        foreach (var path in new[] { "tickets/purchase", "staff/trips/1/scan", "admin/trips/1/cancel",
+        foreach (var path in new[] { "bookings", "bookings/1/pay", "admin/refunds/1/mock-refund", "staff/trips/1/scan", "admin/trips/1/cancel",
             "admin/universities", "admin/cities", "admin/stops", "admin/routes", "admin/trips", "admin/trips/1/start", "admin/trips/1/complete", "admin/users" })
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync($"/api/v1/{path}", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsJsonAsync("/api/v1/auth/login",

@@ -28,8 +28,6 @@ public sealed class UserService(AppDbContext db, UserManager<IdentityUser<int>> 
         var student = new Student { UserId = user.Id, UniversityId = university.Id, FullName = name };
         db.Students.Add(student);
         await db.SaveChangesAsync(ct);
-        db.Wallets.Add(new Wallet { StudentId = student.Id });
-        await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new(student.Id, user.Id, name, email, phone, university.Id);
     }
@@ -47,7 +45,7 @@ public sealed class UserService(AppDbContext db, UserManager<IdentityUser<int>> 
         var name = ValidateName(request.FullName);
         var phone = ValidatePhone(request.PhoneNumber);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        // Match the student-first lock used by ticketing and wallet writes.
+        // Match the student-first lock used by ticketing.
         var student = await db.Students.FromSql(
             $"""SELECT * FROM "Students" WHERE "UserId" = {userId} FOR NO KEY UPDATE""")
             .SingleOrDefaultAsync(ct) ?? throw new RuleException("StudentRequired", ErrorKind.Forbidden);
@@ -75,7 +73,7 @@ public sealed class UserService(AppDbContext db, UserManager<IdentityUser<int>> 
                 db.Roles.Any(r => r.Id == ur.RoleId && r.Name == role)));
         if (!string.IsNullOrWhiteSpace(search))
         {
-            if (search.Length > 256)
+            if (search.Length > 256 || search.Contains('\0'))
                 throw new RuleException("InvalidSearch", ErrorKind.Invalid);
             var pattern = "%" + search.Trim().Replace("!", "!!").Replace("%", "!%").Replace("_", "!_") + "%";
             query = query.Where(u => EF.Functions.ILike(u.UserName!, pattern, "!") ||
@@ -196,6 +194,8 @@ public sealed class UserService(AppDbContext db, UserManager<IdentityUser<int>> 
         if (await users.FindByEmailAsync(email) != null)
             throw new RuleException("DuplicateAccount");
         var user = new IdentityUser<int> { UserName = email, Email = email, PhoneNumber = phone };
+        // A new shadow bool starts as false even though the database default is true.
+        db.Entry(user).Property<bool>("IsActive").CurrentValue = true;
         try
         {
             Check(await users.CreateAsync(user, password));

@@ -1,22 +1,23 @@
+using System.Text.Json.Serialization;
 using Masar.Domain;
 
 namespace Masar.Application;
 
-public sealed record PurchaseRequest(int TripId, int BoardingRouteStopId, int AlightingRouteStopId,
-    PaymentMethod PaymentMethod, string IdempotencyKey)
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record BookingRequest(int TripId, int BoardingRouteStopId, int AlightingRouteStopId);
+
+public sealed record BookingView(int Id, int TripId, int BoardingRouteStopId, int AlightingRouteStopId,
+    decimal Fare, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record PaymentRequest(string IdempotencyKey)
 {
+    public override string ToString() => nameof(PaymentRequest);
+
     public void Validate()
     {
-        if (string.IsNullOrWhiteSpace(IdempotencyKey) || IdempotencyKey.Length > 128 ||
-            IdempotencyKey.Contains('\0') || !Enum.IsDefined(PaymentMethod))
-            throw new RuleException("InvalidPurchase", ErrorKind.Invalid);
-    }
-
-    public void EnsureSameRequest(Payment prior)
-    {
-        if (prior.TripId != TripId || prior.BoardingRouteStopId != BoardingRouteStopId ||
-            prior.AlightingRouteStopId != AlightingRouteStopId || prior.Method != PaymentMethod)
-            throw new RuleException("IdempotencyKeyReused");
+        if (string.IsNullOrWhiteSpace(IdempotencyKey) || IdempotencyKey.Length > 128 || IdempotencyKey.Contains('\0'))
+            throw new RuleException("InvalidPayment", ErrorKind.Invalid);
     }
 }
 
@@ -27,8 +28,9 @@ public sealed record TicketView(int Id, int TripId, int BoardingRouteStopId, int
     public override string ToString() => $"Ticket {Id} ({Status})";
 }
 
-public sealed record PaymentView(int Id, int TripId, int? TicketId, PaymentMethod Method, decimal Amount,
-    PaymentStatus Status, DateTimeOffset CreatedAt, DateTimeOffset? RefundedAt, string? FailureCode);
+public sealed record PaymentView(int Id, int TripId, int? TicketId, int? BookingId, decimal Amount,
+    PaymentStatus Status, DateTimeOffset CreatedAt, DateTimeOffset? RefundedAt, string? FailureCode,
+    RefundStatus? RefundStatus, decimal? RefundAmount);
 
 public sealed record CancelTripRequest(string Reason);
 
@@ -48,15 +50,14 @@ public sealed record StopChoice(int Id, int Order, int OffsetMinutes, int? Unive
 
 public static class TicketPolicy
 {
-    public static void CheckCancellation(DateTimeOffset issued, DateTimeOffset departure,
-        DateTimeOffset now, SystemSettings settings)
+    public static void CheckCancellation(DateTimeOffset departure, DateTimeOffset now,
+        int leadMinutes = SystemSettings.DefaultCancellationLead)
     {
-        if (now > issued.AddMinutes(settings.CancellationWindowMinutes) ||
-            now >= departure)
+        if (departure - now < TimeSpan.FromMinutes(leadMinutes))
             throw new RuleException("CancellationClosed");
     }
 
-    public static void ValidateStops(IReadOnlyCollection<StopChoice> routeStops, PurchaseRequest request,
+    public static void ValidateStops(IReadOnlyCollection<StopChoice> routeStops, BookingRequest request,
         Direction direction, int universityId)
     {
         var boarding = routeStops.SingleOrDefault(s => s.Id == request.BoardingRouteStopId);

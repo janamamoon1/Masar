@@ -86,11 +86,40 @@ internal static class ModelConfiguration
         settings.Property(s => s.Id).ValueGeneratedNever();
         settings.HasData(new SystemSettings());
         settings.ToTable(t => t.HasCheckConstraint("CK_Settings", """
-            "Id" = 1 AND "CancellationWindowMinutes" >= 0
+            "Id" = 1 AND "CancellationWindowMinutes" >= 0 AND "HoldMinutes" > 0 AND
+            "SalesLeadMinutes" >= 0 AND "CancellationLeadMinutes" >= 0 AND
+            "QrOpeningMinutes" >= 0 AND "QrClosingMinutes" >= 0 AND ("QrOpeningMinutes" > 0 OR "QrClosingMinutes" > 0)
+            """));
+
+        var booking = model.Entity<Booking>();
+        booking.Property(b => b.SalesLeadMinutes).HasDefaultValue(SystemSettings.DefaultSalesLead).HasSentinel(-1);
+        booking.HasOne<Student>().WithMany().HasForeignKey(b => b.StudentId);
+        booking.HasOne<Trip>().WithMany().HasForeignKey(b => b.TripId);
+        booking.HasOne<RouteStop>().WithMany().HasForeignKey(b => b.BoardingRouteStopId);
+        booking.HasOne<RouteStop>().WithMany().HasForeignKey(b => b.AlightingRouteStopId);
+        booking.HasIndex(b => new { b.TripId, b.ExpiresAt })
+            .HasFilter("\"PaidAt\" IS NULL AND \"ReleasedAt\" IS NULL");
+        booking.ToTable(t => t.HasCheckConstraint("CK_Booking", """
+            "BoardingRouteStopId" <> "AlightingRouteStopId" AND "Fare" > 0 AND
+            "ExpiresAt" > "CreatedAt" AND "SalesLeadMinutes" >= 0 AND
+            ("PaidAt" IS NULL OR ("ReleasedAt" IS NULL AND "PaidAt" >= "CreatedAt" AND "PaidAt" < "ExpiresAt"))
+            """));
+
+        var refund = model.Entity<Refund>();
+        refund.HasOne(r => r.Payment).WithOne(p => p.Refund).HasForeignKey<Refund>(r => r.PaymentId);
+        refund.HasOne<IdentityUser<int>>().WithMany().HasForeignKey(r => r.ProcessedById);
+        refund.HasIndex(r => new { r.Status, r.CreatedAt });
+        refund.ToTable(t => t.HasCheckConstraint("CK_Refund", """
+            "Amount" > 0 AND (
+            ("Status" = 'Pending' AND "ProcessedById" IS NULL AND "RefundedAt" IS NULL) OR
+            ("Status" = 'Refunded' AND "ProcessedById" IS NOT NULL AND "RefundedAt" IS NOT NULL
+                AND "RefundedAt" >= "CreatedAt"))
             """));
 
         var payment = model.Entity<Payment>();
-        payment.HasOne<Student>().WithMany().HasForeignKey(p => p.StudentId);
+        payment.HasOne<Booking>().WithMany().HasForeignKey(p => p.BookingId);
+        payment.HasIndex(p => p.BookingId).IsUnique().HasFilter("\"Status\" = 'Succeeded'");
+        payment.HasOne(p => p.Student).WithMany().HasForeignKey(p => p.StudentId);
         payment.HasOne<Trip>().WithMany().HasForeignKey(p => p.TripId);
         payment.HasOne<RouteStop>().WithMany().HasForeignKey(p => p.BoardingRouteStopId);
         payment.HasOne<RouteStop>().WithMany().HasForeignKey(p => p.AlightingRouteStopId);
@@ -105,6 +134,9 @@ internal static class ModelConfiguration
             """));
 
         var ticket = model.Entity<Ticket>();
+        ticket.Property(t => t.CancellationLeadMinutes).HasDefaultValue(SystemSettings.DefaultCancellationLead).HasSentinel(-1);
+        ticket.Property(t => t.QrOpeningMinutes).HasDefaultValue(SystemSettings.DefaultQrOpening).HasSentinel(-1);
+        ticket.Property(t => t.QrClosingMinutes).HasDefaultValue(SystemSettings.DefaultQrClosing).HasSentinel(-1);
         ticket.HasOne<Student>().WithMany().HasForeignKey(t => t.StudentId);
         ticket.HasOne<Trip>().WithMany().HasForeignKey(t => t.TripId);
         ticket.HasOne<RouteStop>().WithMany().HasForeignKey(t => t.BoardingRouteStopId);
