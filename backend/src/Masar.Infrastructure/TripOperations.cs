@@ -1,0 +1,76 @@
+using Masar.Application;
+using Masar.Domain;
+using Masar.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Masar.Infrastructure;
+
+public sealed class TripOperations(AppDbContext db, ITicketTokens tokens, TimeProvider clock)
+{
+    private async Task RequireAssignment(int staffId, int tripId, CancellationToken ct)
+    {
+        if (!await db.TripStaff.AnyAsync(s => s.TripId == tripId && s.UserId == staffId, ct))
+            throw new RuleException("AssignmentRequired", ErrorKind.Forbidden);
+    }
+
+    public async Task<ScanView> Scan(int staffId, int tripId, ScanRequest request, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var trip = await db.LockTrip(tripId, ct);
+        await RequireAssignment(staffId, tripId, ct);
+        Ticket? ticket = null;
+        if (request.QrToken is { Length: 43 })
+        {
+            var hash = tokens.Hash(request.QrToken);
+            ticket = await db.Tickets.Include(t => t.Payment).SingleOrDefaultAsync(t => t.TokenHash == hash, ct);
+        }
+        var now = clock.GetUtcNow();
+        var result = ticket?.Scan(trip, now) ?? ScanResult.Invalid;
+        // Never disclose passenger information from a different trip.
+        ScannedTicket? details = null;
+        if (ticket != null && ticket.TripId == tripId)
+        {
+            details = await (
+                from student in db.Students
+                from boarding in db.RouteStops
+                from alighting in db.RouteStops
+                where student.Id == ticket.StudentId && boarding.Id == ticket.BoardingRouteStopId
+                    && alighting.Id == ticket.AlightingRouteStopId
+                select new ScannedTicket(ticket.Id, student.FullName, trip.Route.Name, trip.Route.Direction,
+                    trip.DepartureAt, boarding.Stop.Name, alighting.Stop.Name, trip.Bus.Name,
+                    trip.Bus.PlateNumber, ticket.Status)).SingleAsync(ct);
+        }
+        db.TicketScans.Add(new TicketScan
+        {
+            TripId = tripId, TicketId = ticket?.Id, StaffId = staffId, ScannedAt = now, Result = result
+        });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new ScanView(result, details);
+    }
+
+    public async Task<List<ManifestStop>> Manifest(int staffId, int tripId, CancellationToken ct)
+    {
+        await RequireAssignment(staffId, tripId, ct);
+        var trip = await db.Trips.Where(t => t.Id == tripId)
+            .Select(t => new { t.RouteId, t.DepartureAt }).SingleAsync(ct);
+        var stops = await db.RouteStops.Where(s => s.RouteId == trip.RouteId).OrderBy(s => s.StopOrder)
+            .Select(s => new { s.Id, s.StopId, s.Stop.Name, s.StopOrder, s.ArrivalOffsetMinutes }).ToListAsync(ct);
+
+        // Both totals come from one statement so a concurrent sale cannot affect just one count.
+        var active = db.Tickets.Where(t => t.TripId == tripId && t.Status != TicketStatus.Cancelled);
+        var movements = active.Select(t => new { Id = t.BoardingRouteStopId, Board = 1, Alight = 0 })
+            .Concat(active.Select(t => new { Id = t.AlightingRouteStopId, Board = 0, Alight = 1 }));
+        var counts = await movements.GroupBy(m => m.Id)
+            .Select(g => new { Id = g.Key, Board = g.Sum(m => m.Board), Alight = g.Sum(m => m.Alight) })
+            .ToDictionaryAsync(m => m.Id, ct);
+
+        return stops.Select((s, index) =>
+        {
+            var count = counts.GetValueOrDefault(s.Id);
+            return new ManifestStop(s.Id, s.StopId, s.Name, s.StopOrder,
+                trip.DepartureAt.AddMinutes(s.ArrivalOffsetMinutes), count?.Board ?? 0, count?.Alight ?? 0,
+                index == 0 || index == stops.Count - 1 || count != null);
+        }).ToList();
+    }
+}
