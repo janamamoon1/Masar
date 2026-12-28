@@ -81,8 +81,10 @@ public sealed partial class TransportTests
         var passengers = (await admin.GetFromJsonAsync<Page<ManifestPassenger>>($"{path}/passengers", Json))!;
         Assert.Equal(ticket.Id, Assert.Single(passengers.Items).TicketNumber);
         var history = (await admin.GetFromJsonAsync<Page<AdminScanView>>($"{path}/scans", Json))!;
-        Assert.Equal(3, history.Items.Count);
+        Assert.Equal(4, history.Items.Count);
         Assert.Null(Assert.Single(history.Items, s => s.Result == ScanResult.WrongTrip).TicketId);
+                var denied = Assert.Single(history.Items, s => s.Result == ScanResult.UnauthorizedOperator);
+        Assert.Equal((first, operatorUser.Id, (int?)null), (denied.TripId, denied.StaffId, denied.TicketId));
         var valid = Assert.Single(history.Items, s => s.Result == ScanResult.Valid);
         (await admin.PutAsJsonAsync(assignments, new StaffRequest([operatorUser.Id]))).EnsureSuccessStatusCode();
         await Denied(admin);
