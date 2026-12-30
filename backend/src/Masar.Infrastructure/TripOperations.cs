@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Masar.Infrastructure;
 
 public sealed class TripOperations(AppDbContext db, ITicketTokens tokens, TimeProvider clock)
-{public async Task<ScanView> Scan(int staffId, int tripId, ScanRequest request, CancellationToken ct)
+{
+    public async Task<ScanView> Scan(int staffId, int tripId, ScanRequest request, CancellationToken ct)
     {
         var assigned = db.OperatorTrips(staffId).Where(t => t.Id == tripId);
         if (!await assigned.AnyAsync(ct))
@@ -52,7 +53,7 @@ public sealed class TripOperations(AppDbContext db, ITicketTokens tokens, TimePr
         await tx.CommitAsync(ct);
         return new ScanView(result, details);
     }
-   
+
     private async Task<ScanView> RejectUnassigned(int staffId, int tripId, CancellationToken ct)
     {
         // Keep an audit trail of the attempt. A missing trip has nothing to attach the row to.

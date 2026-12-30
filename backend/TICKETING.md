@@ -89,7 +89,7 @@ The ticket number is the generated ticket ID. Only Valid permits boarding. Only 
 | WrongTrip | Token belongs to a different trip |
 | UnauthorizedOperator | HTTP 403 with a null ticket, checked before token lookup |
 
-Missing credentials return 401. Authorized scan outcomes return 200 and are recorded atomically. Denied operators do not create ticket history. Wrong-trip, cancelled and used checks precede the time check. No scheduled expiry job or expired ticket state is needed.
+Missing credentials return 401. Authorized scan outcomes return 200 and are recorded atomically. A denied scan of an existing trip is recorded with the caller's user ID and no ticket ID, so the assigned owner can see the attempt. A denied scan of a missing trip is not recorded. Wrong-trip, cancelled and used checks precede the time check. No scheduled expiry job or expired ticket state is needed.
 
 ## Timing and security
 
