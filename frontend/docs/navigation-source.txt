@@ -1,0 +1,537 @@
+
+
+  
+  
+    
+      
+        account_tree
+        MASAR Navigation Architecture
+      
+      MASAR Complete Navigation Documentation
+      Comprehensive inventory of every visible interactive element, button function, destination screen, action type, and role permission derived strictly from the 20 existing MASAR UI screens. Unclear or unimplemented destinations are explicitly marked as Needs Confirmation.
+    
+    
+      
+        20
+        Total Screens
+      
+      
+        6 / 8 / 6
+        Pub / Stu / Op
+      
+      
+        0
+        Admin Screens
+      
+      
+        12
+        Needs Confirm
+      
+    
+  
+
+  
+  
+    
+      
+        
+          table_chart
+        
+        
+          1. Button Functionality Table
+          Every interactive element across all 20 existing MASAR screens, grouped by screen.
+        
+      
+      Showing all elements
+    
+
+    
+      
+        All Portals (20)
+        Public & Auth (6)
+        Student Portal (8)
+        Operator Portal (6)
+        Needs Confirmation
+      
+      
+        search
+        
+      
+    
+
+    
+      
+        
+          
+            Screen Name
+            Button / Element
+            Button Function
+            Destination Screen
+            Action Type
+            User Role
+            Notes
+          
+        
+        
+          
+        
+      
+    
+  
+
+  
+  
+    
+      
+        
+          hub
+        
+        
+          2. Visual Navigation Flow Diagrams
+          End-to-end screen-to-screen flows across Public/Auth, Student Portal, and Operator Portal.
+        
+      
+      
+         Implemented Link
+         Role / Modal Gate
+         Needs Confirmation / Anchor
+      
+    
+
+    
+      
+      
+        
+          2A. Public Website, Authentication & Legal Flow
+          Role: Public / Student
+        
+        
+          
+            
+              
+            
+            
+              
+            
+            
+              
+            
+          
+
+          
+          
+          Public Home
+          FAQ, How It Works, About
+
+          
+          Student Sign Up
+          Registration Form + Terms
+
+          
+          Student Sign In
+          Credentials Validation
+
+          
+          About Us & Contact Us
+          In-screen Contact Form
+
+          
+          Post-Login Consent Modal
+          Accept or Decline Policy
+
+          
+          Privacy Policy & Terms
+          EN/AR Legal & Sticky TOC
+
+          
+          Student Account Recovery
+          Reset Link Sent Panel
+
+          
+          Student Dashboard
+          Authenticated Student Portal
+
+          
+          Browse Trips (Expected?)
+          Post-SignUp Alert Only
+
+          
+          
+          Sign Up / Get Started
+
+          
+          Sign In
+
+          
+          No Header Link
+
+          
+          Submit
+
+          
+          Accept
+
+          
+          New Tab
+
+          
+          Forgot? (No handler)
+
+          
+          Sign Up shows redirect alert without navigating
+
+          
+          Footer
+        
+      
+
+      
+      
+        
+          2B. Student Portal Flow (8 Screens — 7 On-Canvas + 1 Off-Canvas Orphan)
+          Role: Student
+        
+        
+          
+          Student Dashboard
+          Sidebar uses #anchors
+          (Needs Confirmation)
+
+          
+          Browse Trips & Book
+          Search & Select Outbound/Return
+
+          
+          Booking Review & Payment
+          Wallet Pay / Success / Fail
+
+          
+          My Digital Ticket
+          QR Code & 4 Status Previews
+
+          
+          My Tickets
+          Filterable Ticket Cards
+
+          
+          Booking History
+          Search, Filter & Details Modal
+
+          
+          My Profile
+          Edit & Save Student Info
+
+          
+          Notifications (Orphan)
+          Off-canvas & Unlinked
+
+          
+          
+          
+          Continue
+
+          
+          
+
+          
+          View Ticket
+
+          
+          Confirmed
+
+          
+          
+
+          
+          
+          Outbound Links
+        
+      
+
+      
+      
+        
+          2C. Operator Portal Flow (6 Screens — Role-Gated: Bus Owner vs. Driver)
+          Roles: Bus Owner / Driver
+        
+        
+          
+          Operator Dashboard
+          KPIs (142 / 118 / 24)
+          Sign Out -> Public Home
+
+          
+          My Assigned Trips
+          4 Trips + Search & Filters
+
+          
+          Passenger List
+          Bus Owner Only (Driver: Denied)
+
+          
+          QR Ticket Scanner
+          6 Camera/Permission States
+          Bus Owner & Driver
+
+          
+          Ticket Verification Result
+          7 States (Valid..Unauthorized)
+          Loop: Scan Next Ticket
+
+          
+          Validation History
+          Bus Owner Only (Driver: Denied)
+
+          
+          
+          
+          
+
+          
+          
+          
+
+          
+          Result
+
+          
+          
+        
+      
+
+      
+      
+        info
+        
+          2D. Admin Portal Status — No Admin Screens Exist: There are currently 0 Admin Portal UI screens in the MASAR project workspace or on the canvas. No Admin navigation flows, buttons, or destinations were invented or assumed.
+        
+      
+    
+  
+
+  
+  
+    
+      
+        
+          warning
+        
+        
+          3. Items Needing Confirmation & 4. Missing / Orphaned Navigation
+          Unclear destinations, unimplemented handlers, and disconnected screens observed directly in the HTML.
+        
+      
+    
+
+    
+      
+        Student Sign In — Unwired Buttons & Logo Needs Confirmation
+        Forgot Password? and Create Account are <button> elements with no click handler or link to Student Account Recovery or Student Sign Up. The MASAR logo uses href="#".
+      
+      
+        Student Sign Up — Post-Registration Redirect Needs Confirmation
+        Submitting Create Account shows an alert ("Account created! Redirecting to available bus trips...") but does not actually navigate to Browse Trips or Student Dashboard.
+      
+      
+        Student Dashboard — Anchor-Only Sidebar Needs Confirmation
+        Sidebar links for Browse Trips, My Tickets, Booking History, and My Profile point to same-page anchors (#quick-actions, #my-tickets, #booking-history) instead of their dedicated screens.
+      
+      
+        My Tickets & Booking History — Profile Link Needs Confirmation
+        In My Tickets, Booking History and My Profile point to StudentDashboard.html#... instead of Booking History / My Profile. Same for My Profile inside Booking History and Browse Trips.
+      
+      
+        Public Home — Broken Legal Links & About Us Needs Confirmation
+        Footer links for Privacy Policy (#privacy-policy) and Terms of Use (#terms-of-use) point to non-existent local anchors instead of Privacy Policy & Terms of Use. No link points to About Us & Contact Us.
+      
+      
+        Support & Footer Contact Anchor Mismatch Needs Confirmation
+        Student Sign In (#) and Student Sign Up (#support) have placeholder Support links. Booking History, My Profile, and Operator screens link to AboutAndContact.html#contact, while the target section ID is #contact-us.
+      
+      
+        Orphaned Screen: Notifications Off-Canvas & Unlinked
+        Notifications.html exists in the workspace with outbound links to Student Dashboard, Booking History, My Digital Ticket, and My Tickets, but it is not on the canvas and no screen links to it.
+      
+      
+        Missing Operator Entry / Sign In Screen Needs Confirmation
+        All 6 Operator Portal screens have Sign Out pointing to Public Home, and no dedicated Operator Sign In screen or Public Home link into the Operator Portal exists.
+      
+    
+  
+
+  
+    const NAV_ROWS = [
+      // PUBLIC HOME
+      ["Public Home", "Public & Auth", "MASAR Logo", "Scroll to top of page", "Public Home (#top)", "In-Screen Action", "Public / Student", "Anchor link"],
+      ["Public Home", "Public & Auth", "Header Nav (Home / How It Works / FAQ / About Us / Contact Us)", "Jump to landing page sections", "Public Home (#sections)", "In-Screen Action", "Public / Student", "Smooth scroll"],
+      ["Public Home", "Public & Auth", "Language Toggle (EN / AR)", "Switch English LTR & Arabic RTL", "Public Home", "In-Screen Action", "Public / Student", "Bilingual toggle"],
+      ["Public Home", "Public & Auth", "Sign In / Sign Up / Get Started", "Navigate to authentication", "Student Sign In / Student Sign Up", "Navigates", "Public / Student", "Header & Hero CTAs"],
+      ["Public Home", "Public & Auth", "FAQ Accordion Triggers (5)", "Expand / collapse FAQ answers", "Public Home", "In-Screen Action", "Public / Student", "Accordion"],
+      ["Public Home", "Public & Auth", "Footer: Privacy Policy & Terms of Use", "Open legal policies", "Needs Confirmation", "Needs Confirmation", "Public / Student", "Broken #privacy-policy / #terms-of-use anchors"],
+
+      // ABOUT & CONTACT
+      ["About Us & Contact Us", "Public & Auth", "Header Logo / Home / How It Works / FAQ", "Return to main landing page", "Public Home", "Navigates", "Public / Student", "Cross-page links"],
+      ["About Us & Contact Us", "Public & Auth", "Sign In / Sign Up", "Navigate to student auth", "Student Sign In / Student Sign Up", "Navigates", "Public / Student", "Header & Footer"],
+      ["About Us & Contact Us", "Public & Auth", "Contact Form: Send Message", "Validate & submit inquiry", "About Us & Contact Us", "Submits Form", "Public / Student", "Shows in-screen #contactAlert"],
+      ["About Us & Contact Us", "Public & Auth", "Footer: Privacy Policy / Terms of Use", "Open legal documentation", "Privacy Policy & Terms of Use", "Navigates", "Public / Student", "Links to #privacy-policy & #terms-of-use"],
+
+      // PRIVACY & TERMS
+      ["Privacy Policy & Terms of Use", "Public & Auth", "Header Logo / Back to Home / Bottom Home", "Return to Public Home", "Public Home", "Navigates", "Public / Student", "Multiple return paths"],
+      ["Privacy Policy & Terms of Use", "Public & Auth", "Jump Pills & Sticky TOC (#pp-1..10, #tu-1..11)", "Scroll to specific legal clause", "Privacy Policy & Terms of Use", "In-Screen Action", "Public / Student", "Working section anchors"],
+      ["Privacy Policy & Terms of Use", "Public & Auth", "Return to Student Sign Up / Sign Up", "Go to student registration", "Student Sign Up", "Navigates", "Public / Student", "TOC & Bottom bar"],
+      ["Privacy Policy & Terms of Use", "Public & Auth", "Language Toggle (EN / AR)", "Switch English & Arabic legal text", "Privacy Policy & Terms of Use", "In-Screen Action", "Public / Student", "Preserves RTL"],
+
+      // STUDENT SIGN IN
+      ["Student Sign In", "Public & Auth", "MASAR Logo", "Logo click target", "Needs Confirmation", "Needs Confirmation", "Student", "Uses href=\"#\""],
+      ["Student Sign In", "Public & Auth", "Show/Hide Password & Keep me signed in", "Toggle password visibility / session", "Student Sign In", "In-Screen Action", "Student", "Form controls"],
+      ["Student Sign In", "Public & Auth", "Forgot Password? / Create Account", "Password recovery / registration", "Needs Confirmation", "Needs Confirmation", "Student", "<button> with no click handler or link"],
+      ["Student Sign In", "Public & Auth", "Sign In (Submit)", "Validate credentials & open consent modal", "Post-Login Consent Modal", "Opens Modal", "Student", "Required before Dashboard"],
+      ["Student Sign In", "Public & Auth", "Consent Modal: Privacy Policy & Terms of Use", "Read full legal policies", "Privacy Policy & Terms of Use", "Navigates", "Student", "Opens in new tab"],
+      ["Student Sign In", "Public & Auth", "Consent Modal: Accept / Decline", "Accept -> Dashboard; Decline -> Block access", "Student Dashboard / Student Sign In", "Navigates / In-Screen", "Student", "Decline shows error banner"],
+      ["Student Sign In", "Public & Auth", "Footer: Privacy Policy / Support", "Legal page / Support page", "Privacy Policy & Terms / Needs Confirmation", "Navigates / Needs Confirm", "Student", "Support uses href=\"#\""],
+
+      // STUDENT SIGN UP
+      ["Student Sign Up", "Public & Auth", "MASAR Logo / Sign In Link", "Navigate to Sign In", "Student Sign In", "Navigates", "Student", "Header & form footer"],
+      ["Student Sign Up", "Public & Auth", "Terms Checkbox Links", "Open Privacy Policy or Terms of Use", "Privacy Policy & Terms of Use", "Navigates", "Student", "Section anchors"],
+      ["Student Sign Up", "Public & Auth", "Create Account (Submit)", "Submit registration form", "Needs Confirmation", "Submits Form", "Student", "Shows redirect alert; no actual navigation"],
+      ["Student Sign Up", "Public & Auth", "Footer: Support", "Open support", "Needs Confirmation", "Needs Confirmation", "Student", "Uses href=\"#support\""],
+
+      // FORGOT PASSWORD
+      ["Student Account Recovery", "Public & Auth", "MASAR Logo", "Return to landing page", "Public Home", "Navigates", "Student", "Header logo"],
+      ["Student Account Recovery", "Public & Auth", "Back to Sign In / Sign In", "Return to login screen", "Student Sign In", "Navigates", "Student", "Header, form, & success panel"],
+      ["Student Account Recovery", "Public & Auth", "Send Reset Link (Submit)", "Submit recovery email", "Student Account Recovery", "Submits Form", "Student", "Switches in-screen to #recoverySuccessPanel"],
+
+      // STUDENT DASHBOARD
+      ["Student Dashboard", "Student Portal", "Sidebar: Dashboard / Quick Actions / My Tickets / History / Profile", "Navigate student sections", "Needs Confirmation", "In-Screen Action", "Student", "Uses #anchors instead of dedicated screens"],
+      ["Student Dashboard", "Student Portal", "Sidebar & Profile Dropdown: Sign Out", "Log out of student portal", "Student Sign In", "Logs Out", "Student", "Ends session"],
+      ["Student Dashboard", "Student Portal", "Top Bar: Profile Menu Button", "Toggle account dropdown", "Student Dashboard", "Opens Dropdown", "Student", "Shows My Profile & Sign Out"],
+      ["Student Dashboard", "Student Portal", "Hero Book a Trip / View Ticket / Quick Actions", "Scroll to dashboard sections", "Needs Confirmation", "In-Screen Action", "Student", "Points to #quick-actions / #my-tickets / #top"],
+
+      // BROWSE TRIPS
+      ["Browse Trips & Book", "Student Portal", "Sidebar: Dashboard / Sign Out", "Return to Dashboard / Log out", "Student Dashboard / Student Sign In", "Navigates / Logs Out", "Student", "My Tickets/History/Profile use Dashboard #anchors"],
+      ["Browse Trips & Book", "Student Portal", "Direction Toggle (Outbound / Return) & Search Trips", "Filter available bus trips", "Browse Trips & Book", "Submits Form", "Student", "Updates trip list"],
+      ["Browse Trips & Book", "Student Portal", "Select Trip Button (Trip Cards)", "Select trip & reveal summary", "Browse Trips & Book", "In-Screen Action", "Student", "Shows #selectedTripSummary"],
+      ["Browse Trips & Book", "Student Portal", "Continue to Payment", "Proceed with selected trip", "Booking Review & Wallet Payment", "Navigates", "Student", "Primary booking CTA"],
+
+      // BOOKING PAYMENT
+      ["Booking Review & Wallet Payment", "Student Portal", "Back to Browse Trips / Cancel", "Abandon checkout & return", "Browse Trips & Book", "Goes Back", "Student", "Header & action bar"],
+      ["Booking Review & Wallet Payment", "Student Portal", "Outcome Preview Toggle (Success / Fail)", "Demo payment outcome", "Booking Review & Wallet Payment", "In-Screen Action", "Student", "Switches demo state"],
+      ["Booking Review & Wallet Payment", "Student Portal", "Pay Now", "Execute wallet payment", "Booking Review & Wallet Payment", "Submits Form", "Student", "Shows #paymentSuccessPanel or #paymentFailedPanel"],
+      ["Booking Review & Wallet Payment", "Student Portal", "Success: View My Ticket / Book Another Trip", "View ticket or book again", "Student Dashboard (#my-tickets) / Browse Trips", "Navigates", "Student", "View Ticket links to Dashboard anchor"],
+      ["Booking Review & Wallet Payment", "Student Portal", "Failed: Try Again / Back to Browse Trips", "Retry payment or go back", "Booking Payment / Browse Trips", "In-Screen / Goes Back", "Student", "Resets form on Try Again"],
+
+      // MY DIGITAL TICKET
+      ["My Digital Ticket", "Student Portal", "Status Preview Tabs (Valid / Used / Cancelled / Expired)", "Preview ticket QR states", "My Digital Ticket", "In-Screen Action", "Student", "Updates badge & QR state"],
+      ["My Digital Ticket", "Student Portal", "Back to My Tickets / View Booking History", "Navigate back to lists", "Student Dashboard (#my-tickets / #booking-history)", "Goes Back", "Student", "Uses Dashboard anchors"],
+
+      // MY TICKETS
+      ["My Tickets", "Student Portal", "Sidebar: Dashboard / Browse Trips / Sign Out", "Navigate or log out", "Student Dashboard / Browse Trips / Sign In", "Navigates / Logs Out", "Student", "History & Profile use Dashboard #anchors"],
+      ["My Tickets", "Student Portal", "Filter Tabs (All / Valid / Used / Cancelled / Expired)", "Filter ticket cards", "My Tickets", "In-Screen Action", "Student", "Updates visible cards"],
+      ["My Tickets", "Student Portal", "View Ticket (4 Cards)", "Open full QR ticket", "My Digital Ticket", "Navigates", "Student", "Direct screen link"],
+
+      // BOOKING HISTORY
+      ["Booking History", "Student Portal", "Sidebar: Dashboard / Browse Trips / My Tickets / Sign Out", "Navigate student screens", "Dashboard / Browse Trips / My Tickets / Sign In", "Navigates / Logs Out", "Student", "My Profile uses Dashboard #quick-actions"],
+      ["Booking History", "Student Portal", "Filter Tabs, Search Input & Sort Select", "Filter & sort booking records", "Booking History", "In-Screen Action", "Student", "Live filtering"],
+      ["Booking History", "Student Portal", "Confirmed Records: View Details", "Open digital ticket", "My Digital Ticket", "Navigates", "Student", "Confirmed trips only"],
+      ["Booking History", "Student Portal", "Cancelled/Failed Records: View Details", "Open details popup", "Booking Details Modal", "Opens Modal", "Student", "Close / Done buttons"],
+
+      // MY PROFILE
+      ["My Profile", "Student Portal", "Sidebar: Dashboard / Browse Trips / My Tickets / History / Sign Out", "Navigate all student screens", "Respective Student Screens / Sign In", "Navigates / Logs Out", "Student", "Full sidebar links"],
+      ["My Profile", "Student Portal", "Edit Profile / Cancel / Save Changes", "Toggle edit mode & save info", "My Profile", "Submits Form", "Student", "Shows #profileSavedBanner"],
+
+      // NOTIFICATIONS (ORPHAN)
+      ["Notifications (Off-Canvas)", "Student Portal", "Filter Tabs (All / Unread) & Mark All Read", "Filter & clear unread badges", "Notifications", "In-Screen Action", "Student", "Screen not on canvas; unlinked"],
+      ["Notifications (Off-Canvas)", "Student Portal", "View Booking / View Ticket / Back to Dashboard", "Open related record", "Booking History / My Digital Ticket / My Tickets / Dashboard", "Navigates", "Student", "Outbound links work; no inbound links"],
+
+      // OPERATOR DASHBOARD
+      ["Operator Dashboard", "Operator Portal", "Sidebar: Dashboard / Assigned Trips / Passenger Lists / QR Scanner / Validation History", "Navigate operator portal", "Respective Operator Screens", "Navigates", "Bus Owner / Driver", "Passenger Lists & Validation History are Bus Owner only"],
+      ["Operator Dashboard", "Operator Portal", "Sidebar: Sign Out", "Log out of operator portal", "Public Home", "Logs Out", "Bus Owner / Driver", "Needs Confirmation: no Operator Sign In screen"],
+      ["Operator Dashboard", "Operator Portal", "Role Switcher (Bus Owner vs Driver)", "Demo role-based permissions", "Operator Dashboard", "In-Screen Action", "Bus Owner / Driver", "Toggles owner-only cards/links"],
+      ["Operator Dashboard", "Operator Portal", "Quick Actions: Scan QR Ticket / View Assigned Trips / Validation History", "Jump to core operator tasks", "QR Scanner / My Assigned Trips / Validation History", "Navigates", "Bus Owner / Driver", "Validation History is Bus Owner only"],
+      ["Operator Dashboard", "Operator Portal", "Trip Cards: View Passengers / Scan Tickets", "Open trip roster or scanner", "Passenger List / QR Ticket Scanner", "Navigates", "Bus Owner / Driver", "Scan passes ?trip=trip-1/2"],
+
+      // MY ASSIGNED TRIPS
+      ["My Assigned Trips", "Operator Portal", "Status Filter Tabs & Search Input", "Filter assigned trips", "My Assigned Trips", "In-Screen Action", "Bus Owner / Driver", "All / Upcoming / Completed / Cancelled"],
+      ["My Assigned Trips", "Operator Portal", "Trip Cards: View Passengers / Scan Tickets / View Validation History", "Open trip-specific view", "Passenger List / QR Scanner / Validation History", "Navigates", "Bus Owner / Driver", "Passes ?tripRef= or ?trip= query"],
+
+      // PASSENGER LIST
+      ["Passenger List", "Operator Portal", "Back to My Assigned Trips / Scan QR Ticket", "Return or launch scanner", "My Assigned Trips / QR Ticket Scanner", "Goes Back / Navigates", "Bus Owner", "Driver sees Access Denied -> Open QR Scanner"],
+      ["Passenger List", "Operator Portal", "Filter Tabs, Search & Empty Preview Toggle", "Filter passenger boarding status", "Passenger List", "In-Screen Action", "Bus Owner", "Owner-only controls"],
+
+      // QR SCANNER
+      ["QR Ticket Scanner", "Operator Portal", "Back to My Assigned Trips / View Passenger List", "Return or view roster", "My Assigned Trips / Passenger List", "Goes Back / Navigates", "Bus Owner / Driver", "View Passenger List is Bus Owner only"],
+      ["QR Ticket Scanner", "Operator Portal", "State Tabs & Camera Controls (Start / Allow / Simulate / Retry)", "Simulate camera & scanning states", "QR Ticket Scanner", "In-Screen Action", "Bus Owner / Driver", "6 scanner states"],
+      ["QR Ticket Scanner", "Operator Portal", "View Validation Result & 7 Outcome Links", "Open ticket verification result", "Ticket Verification Result", "Navigates", "Bus Owner / Driver", "Passes ?state=valid|used|invalid|..."],
+
+      // VALIDATION RESULT
+      ["Ticket Verification Result", "Operator Portal", "Back to QR Scanner / Scan Next Ticket", "Return to scanner for next passenger", "QR Ticket Scanner", "Goes Back", "Bus Owner / Driver", "States A–F"],
+      ["Ticket Verification Result", "Operator Portal", "7 Result State Tabs (Valid..Access Denied)", "Preview verification outcomes", "Ticket Verification Result", "In-Screen Action", "Bus Owner / Driver", "No role switcher in top bar"],
+      ["Ticket Verification Result", "Operator Portal", "State G (Unauthorized): Back to My Assigned Trips", "Return to assigned trips", "My Assigned Trips", "Goes Back", "Bus Owner / Driver", "Unauthorized trip state"],
+
+      // VALIDATION HISTORY
+      ["Validation History", "Operator Portal", "Filters (Trip, Date, Status, Search) & View State Tabs", "Filter logs or preview states", "Validation History", "In-Screen Action", "Bus Owner", "Records / Loading / Error / Empty"],
+      ["Validation History", "Operator Portal", "Driver Access Denied: Open QR Scanner", "Redirect driver to scanner", "QR Ticket Scanner", "Navigates", "Driver", "Role-restricted view"]
+    ];
+
+    const tbody = document.getElementById('navTableBody');
+    const rowCountBadge = document.getElementById('rowCountBadge');
+    const searchInput = document.getElementById('tableSearch');
+    const filterBtns = document.querySelectorAll('#portalFilters .filter-btn');
+    let activeFilter = 'all';
+
+    function badgeForAction(type) {
+      if (type.includes('Needs Confirm')) return `<span class="badge badge-warn">${type}</span>`;
+      if (type.includes('Modal') || type.includes('Dropdown')) return `<span class="badge badge-modal">${type}</span>`;
+      if (type.includes('Submits')) return `<span class="badge badge-submit">${type}</span>`;
+      if (type.includes('In-Screen')) return `<span class="badge badge-action">${type}</span>`;
+      return `<span class="badge badge-nav">${type}</span>`;
+    }
+
+    function renderTable() {
+      const q = searchInput.value.trim().toLowerCase();
+      let lastScreen = '';
+      const filtered = NAV_ROWS.filter(r => {
+        const matchesPortal =
+          activeFilter === 'all' ||
+          (activeFilter === 'Needs Confirmation' ? (r[4].includes('Needs Confirmation') || r[5].includes('Needs Confirm') || r[7].includes('Needs Confirmation')) : r[1] === activeFilter);
+        const matchesSearch = !q || r.some(cell => cell.toLowerCase().includes(q));
+        return matchesPortal && matchesSearch;
+      });
+
+      tbody.innerHTML = filtered.map(r => {
+        const isNewGroup = r[0] !== lastScreen;
+        lastScreen = r[0];
+        const destHtml = r[4].includes('Needs Confirmation')
+          ? `<span class="badge badge-warn">${r[4]}</span>`
+          : `<strong>${r[4]}</strong>`;
+        return `
+          <tr class="${isNewGroup ? 'group-start' : ''}">
+            <td>
+              <div class="screen-name">${r[0]}</div>
+              <span class="portal-tag">${r[1]}</span>
+            </td>
+            <td class="el-name">${r[2]}</td>
+            <td>${r[3]}</td>
+            <td>${destHtml}</td>
+            <td>${badgeForAction(r[5])}</td>
+            <td><span class="badge badge-role">${r[6]}</span></td>
+            <td style="color:#42526E;">${r[7]}</td>
+          </tr>
+        `;
+      }).join('');
+
+      rowCountBadge.textContent = `Showing ${filtered.length} of ${NAV_ROWS.length} elements`;
+    }
+
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeFilter = btn.dataset.filter;
+        renderTable();
+      });
+    });
+
+    searchInput.addEventListener('input', renderTable);
+    renderTable();
+  
