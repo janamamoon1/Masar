@@ -11,13 +11,17 @@ public sealed class TripOperations(AppDbContext db, ITicketTokens tokens, TimePr
     {
         var assigned = db.OperatorTrips(staffId).Where(t => t.Id == tripId);
         if (!await assigned.AnyAsync(ct))
-            return new(ScanResult.UnauthorizedOperator, null);
+            return await RejectUnassigned(staffId, tripId, ct);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var trip = await db.LockTrip(tripId, ct);
         // Assignment changes take the same trip lock. Recheck after waiting, before token lookup.
         if (!await assigned.AnyAsync(ct))
-            return new(ScanResult.UnauthorizedOperator, null);
+        {
+            var denied = await RejectUnassigned(staffId, tripId, ct);
+            await tx.CommitAsync(ct);
+            return denied;
+        }
         Ticket? ticket = null;
         if (request.QrToken is { Length: 43 })
         {
@@ -48,6 +52,21 @@ public sealed class TripOperations(AppDbContext db, ITicketTokens tokens, TimePr
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new ScanView(result, details);
+    }
+
+    private async Task<ScanView> RejectUnassigned(int staffId, int tripId, CancellationToken ct)
+    {
+        // Keep an audit trail of the attempt. A missing trip has nothing to attach the row to.
+        if (await db.Trips.AnyAsync(t => t.Id == tripId, ct))
+        {
+            db.TicketScans.Add(new TicketScan
+            {
+                TripId = tripId, TicketId = null, StaffId = staffId,
+                ScannedAt = clock.GetUtcNow(), Result = ScanResult.UnauthorizedOperator
+            });
+            await db.SaveChangesAsync(ct);
+        }
+        return new(ScanResult.UnauthorizedOperator, null);
     }
 
     public async Task<Page<ManifestPassenger>> Passengers(int ownerId, int tripId, int page, int pageSize, CancellationToken ct)
