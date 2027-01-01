@@ -1,0 +1,116 @@
+[
+  {
+    "component": "Home",
+    "section": "public",
+    "path": "/",
+    "title": "MASAR \u2014 University Bus Ticket Booking & Management"
+  },
+  {
+    "component": "AboutContact",
+    "section": "public",
+    "path": "/about",
+    "title": "About Us & Contact Us \u2014 MASAR"
+  },
+  {
+    "component": "PrivacyTerms",
+    "section": "public",
+    "path": "/privacy",
+    "title": "Privacy Policy & Terms of Use \u2014 MASAR"
+  },
+  {
+    "component": "SignIn",
+    "section": "auth",
+    "path": "/login",
+    "title": "Student Sign In \u2014 MASAR"
+  },
+  {
+    "component": "SignUp",
+    "section": "auth",
+    "path": "/signup",
+    "title": "Student Sign Up \u2014 MASAR"
+  },
+  {
+    "component": "ForgotPassword",
+    "section": "auth",
+    "path": "/forgot-password",
+    "title": "Forgot Password \u2014 MASAR"
+  },
+  {
+    "component": "Dashboard",
+    "section": "student",
+    "path": "/student/dashboard",
+    "title": "Student Dashboard \u2014 MASAR"
+  },
+  {
+    "component": "BrowseTrips",
+    "section": "student",
+    "path": "/student/trips",
+    "title": "Browse Trips & Book \u2014 MASAR"
+  },
+  {
+    "component": "BookingPayment",
+    "section": "student",
+    "path": "/student/booking/payment",
+    "title": "Booking Review & Payment \u2014 MASAR"
+  },
+  {
+    "component": "DigitalTicket",
+    "section": "student",
+    "path": "/student/ticket",
+    "title": "My Digital Ticket \u2014 MASAR"
+  },
+  {
+    "component": "MyTickets",
+    "section": "student",
+    "path": "/student/tickets",
+    "title": "My Tickets \u2014 MASAR"
+  },
+  {
+    "component": "BookingHistory",
+    "section": "student",
+    "path": "/student/history",
+    "title": "Booking History \u2014 MASAR"
+  },
+  {
+    "component": "MyProfile",
+    "section": "student",
+    "path": "/student/profile",
+    "title": "My Profile \u2014 MASAR"
+  },
+  {
+    "component": "OperatorDashboard",
+    "section": "operator",
+    "path": "/operator/dashboard",
+    "title": "Operator Dashboard \u2014 MASAR"
+  },
+  {
+    "component": "AssignedTrips",
+    "section": "operator",
+    "path": "/operator/trips",
+    "title": "My Assigned Trips \u2014 MASAR Operator Portal"
+  },
+  {
+    "component": "PassengerList",
+    "section": "operator",
+    "path": "/operator/passengers",
+    "title": "Passenger List \u2014 MASAR Operator Portal"
+  },
+  {
+    "component": "QRScanner",
+    "section": "operator",
+    "path": "/operator/scanner",
+    "title": "QR Ticket Scanner \u2014 MASAR Operator Portal"
+  },
+  {
+    "component": "VerificationResult",
+    "section": "operator",
+    "path": "/operator/verification",
+    "title": "Ticket Verification Result \u2014 MASAR Operator Portal"
+  },
+  {
+    "component": "ValidationHistory",
+    "section": "operator",
+    "path": "/operator/history",
+    "title": "Validation History \u2014 MASAR Operator Portal"
+  }
+]

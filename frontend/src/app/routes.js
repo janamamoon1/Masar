@@ -1,0 +1,22 @@
+import { lazy } from 'react';
+export const routes = [
+  { path: '/', title: "MASAR \u2014 University Bus Ticket Booking & Management", section: 'public', Component: lazy(() => import('../pages/public/Home.jsx')) },
+  { path: '/about', title: "About Us & Contact Us \u2014 MASAR", section: 'public', Component: lazy(() => import('../pages/public/AboutContact.jsx')) },
+  { path: '/privacy', title: "Privacy Policy & Terms of Use \u2014 MASAR", section: 'public', Component: lazy(() => import('../pages/public/PrivacyTerms.jsx')) },
+  { path: '/login', title: "Student Sign In \u2014 MASAR", section: 'auth', Component: lazy(() => import('../pages/auth/SignIn.jsx')) },
+  { path: '/signup', title: "Student Sign Up \u2014 MASAR", section: 'auth', Component: lazy(() => import('../pages/auth/SignUp.jsx')) },
+  { path: '/forgot-password', title: "Forgot Password \u2014 MASAR", section: 'auth', Component: lazy(() => import('../pages/auth/ForgotPassword.jsx')) },
+  { path: '/student/dashboard', title: "Student Dashboard \u2014 MASAR", section: 'student', Component: lazy(() => import('../pages/student/Dashboard.jsx')) },
+  { path: '/student/trips', title: "Browse Trips & Book \u2014 MASAR", section: 'student', Component: lazy(() => import('../pages/student/BrowseTrips.jsx')) },
+  { path: '/student/booking/payment', title: "Booking Review & Payment \u2014 MASAR", section: 'student', Component: lazy(() => import('../pages/student/BookingPayment.jsx')) },
+  { path: '/student/ticket', title: "My Digital Ticket \u2014 MASAR", section: 'student', Component: lazy(() => import('../pages/student/DigitalTicket.jsx')) },
+  { path: '/student/tickets', title: "My Tickets \u2014 MASAR", section: 'student', Component: lazy(() => import('../pages/student/MyTickets.jsx')) },
+  { path: '/student/history', title: "Booking History \u2014 MASAR", section: 'student', Component: lazy(() => import('../pages/student/BookingHistory.jsx')) },
+  { path: '/student/profile', title: "My Profile \u2014 MASAR", section: 'student', Component: lazy(() => import('../pages/student/MyProfile.jsx')) },
+  { path: '/operator/dashboard', title: "Operator Dashboard \u2014 MASAR", section: 'operator', Component: lazy(() => import('../pages/operator/OperatorDashboard.jsx')) },
+  { path: '/operator/trips', title: "My Assigned Trips \u2014 MASAR Operator Portal", section: 'operator', Component: lazy(() => import('../pages/operator/AssignedTrips.jsx')) },
+  { path: '/operator/passengers', title: "Passenger List \u2014 MASAR Operator Portal", section: 'operator', Component: lazy(() => import('../pages/operator/PassengerList.jsx')) },
+  { path: '/operator/scanner', title: "QR Ticket Scanner \u2014 MASAR Operator Portal", section: 'operator', Component: lazy(() => import('../pages/operator/QRScanner.jsx')) },
+  { path: '/operator/verification', title: "Ticket Verification Result \u2014 MASAR Operator Portal", section: 'operator', Component: lazy(() => import('../pages/operator/VerificationResult.jsx')) },
+  { path: '/operator/history', title: "Validation History \u2014 MASAR Operator Portal", section: 'operator', Component: lazy(() => import('../pages/operator/ValidationHistory.jsx')) },
+];

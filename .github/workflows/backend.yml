@@ -1,0 +1,36 @@
+name: backend
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: masar_test
+          # Disposable database inside the job, so no password is stored.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      MASAR_TEST_CONNECTION: Host=localhost;Port=5432;Database=masar_test;Username=postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore backend/Masar.sln
+      - run: dotnet build backend/Masar.sln --no-restore -c Release
+      - run: dotnet test backend/Masar.sln --no-build -c Release
